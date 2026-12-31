@@ -1,1 +1,36 @@
-# chess-arena
+# Chess Arena
+
+React + TypeScript (Vite), chess.js, react-chessboard, Stockfish 19 (WASM, Web Worker), Supabase.
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # unit tests, incl. translation completeness
+npm run build    # type-check + production build in dist/
+```
+
+## Layout
+
+- `locales/` – `kk.json`, `ru.json`, `en.json`; a test fails if keys or placeholders differ
+- `src/pages`, `src/components` – screens and shared UI (`GameView` serves every game mode)
+- `src/game` – pure local game logic; `src/engine` – Stockfish wrapper, evaluation, grading
+- `src/online` – auth, matchmaking, requests to the server
+- `supabase/migrations` – tables, row-level security, matchmaking, Elo
+- `supabase/functions/game` – validates every online move, clock and result; `rules.ts` is shared with the browser
+
+## Supabase
+
+`.env` (not committed; see `.env.example`) holds the project URL, publishable key (public by design) and database region.
+For another project: apply `supabase/migrations`, deploy the `game` function, update `.env`.
+
+Under Authentication → URL Configuration, set the Site URL to where the app is hosted.
+The built-in email sender is heavily rate-limited; configure custom SMTP before launch.
+
+## Hosting
+
+`dist/` is a static site. Rewrite unknown paths to `index.html`.
+
+## Licence note
+
+`public/stockfish` is Stockfish, under GPLv3 (see `LICENSE.txt` there). Source:
+https://github.com/nmrugg/stockfish.js

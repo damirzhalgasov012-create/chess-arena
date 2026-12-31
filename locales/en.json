@@ -1,0 +1,74 @@
+{
+  "app": { "title": "Chess Arena – play chess online", "loading": "Loading…" },
+  "nav": { "play": "Play", "leaderboard": "Leaderboard", "login": "Log In", "signup": "Sign Up", "logout": "Log Out", "profile": "Profile", "settings": "Settings", "language": "Language" },
+  "common": { "back": "Back", "close": "Close", "cancel": "Cancel", "save": "Save", "saved": "Saved", "copy": "Copy", "copied": "Copied", "yes": "Yes", "no": "No", "start": "Start Game" },
+  "color": { "white": "White", "black": "Black", "random": "Random" },
+  "piece": { "q": "Queen", "r": "Rook", "b": "Bishop", "n": "Knight" },
+  "time": { "title": "Time control", "bullet": "Bullet", "blitz": "Blitz", "rapid": "Rapid", "none": "No clock" },
+  "home": {
+    "title": "Play Chess", "online": "Play Online", "computer": "Play vs Computer", "computerHint": "Five levels, from Beginner to Master",
+    "friend": "Play with a Friend", "friendHint": "On the same device", "importPgn": "Import PGN", "importHint": "Paste a game and review it",
+    "loginToPlay": "Log in to play rated games online"
+  },
+  "queue": { "searching": "Searching for an opponent…", "waiting": "Waiting: {{time}}", "cancel": "Cancel Search" },
+  "computer": {
+    "title": "Play vs Computer", "level": "Difficulty", "color": "Play as", "name": "Stockfish ({{level}})",
+    "levels": { "beginner": "Beginner", "easy": "Easy", "intermediate": "Intermediate", "advanced": "Advanced", "master": "Master" },
+    "drawDeclined": "The computer declined your draw offer", "thinking": "Thinking…"
+  },
+  "friend": {
+    "title": "Play with a Friend", "same": "Same Device", "sameHint": "Two players take turns on one board",
+    "online": "Online with a Friend", "onlineHint": "Invite a friend to play from their own device", "soon": "Coming soon",
+    "whiteName": "White player's name", "blackName": "Black player's name", "player1": "Player 1", "player2": "Player 2"
+  },
+  "game": {
+    "you": "You", "moves": "Moves", "noMoves": "No moves yet", "newGame": "New Game", "flip": "Flip Board", "undo": "Undo",
+    "resign": "Resign", "abort": "Abort", "draw": "Offer Draw", "drawOffered": "Draw offered", "pgn": "PGN", "review": "Game Review",
+    "confirmResign": "Resign this game?", "confirmAbort": "Abort this game? Ratings won't change.",
+    "confirmNew": "Leave the current game and start a new one?",
+    "drawAsk": "{{name}} offers a draw. Do you accept?", "drawIncoming": "Your opponent offers a draw", "accept": "Accept", "decline": "Decline",
+    "drawDeclined": "Draw offer declined",
+    "promotion": "Choose a piece for promotion", "evalBar": "Evaluation bar", "evaluation": "Evaluation: {{value}}",
+    "first": "First move", "prev": "Previous move", "next": "Next move", "last": "Last move",
+    "captured": "Captured pieces", "notFound": "No game in progress"
+  },
+  "result": {
+    "whiteWins": "White Won!", "blackWins": "Black Won!", "youWin": "You Won!", "youLose": "You Lost", "wins": "{{name}} Won!", "draw": "Draw", "aborted": "Game Aborted",
+    "rating": "Rating: {{rating}} ({{delta}})",
+    "reason": {
+      "checkmate": "by checkmate", "stalemate": "by stalemate", "repetition": "by threefold repetition", "insufficient": "by insufficient material",
+      "fifty": "by the fifty-move rule", "agreement": "by agreement", "resign": "by resignation", "timeout": "on time",
+      "timeoutInsufficient": "time ran out, but there was not enough material to win", "aborted": "ratings unchanged"
+    }
+  },
+  "settings": {
+    "title": "Settings", "sound": "Move sounds", "autoFlip": "Auto-flip the board", "autoFlipHint": "Same-device games: turn the board after each move",
+    "evalBar": "Evaluation bar", "evalBarHint": "Hidden during online games for fair play", "legalMoves": "Show legal moves"
+  },
+  "pgn": {
+    "exportTitle": "Export PGN", "importTitle": "Import PGN", "placeholder": "Paste PGN here…", "load": "Review Game", "invalid": "This PGN could not be read. Check that it contains a valid game."
+  },
+  "review": {
+    "title": "Game Review", "analyzing": "Analyzing… {{percent}}%", "accuracy": "Accuracy", "graph": "Evaluation graph", "best": "Best move: {{move}}", "start": "Starting position",
+    "empty": "There is no game to review", "hint": "Use the ← → keys to step through the moves",
+    "grade": { "best": "Best", "excellent": "Excellent", "good": "Good", "inaccuracy": "Inaccuracy", "mistake": "Mistake", "blunder": "Blunder" }
+  },
+  "auth": {
+    "loginTitle": "Log In", "signupTitle": "Create Your Account", "email": "Email", "password": "Password", "passwordHint": "At least 6 characters", "username": "Username", "usernameHint": "3–20 letters, digits, _ or -",
+    "toSignup": "New here? Sign up", "toLogin": "Already have an account? Log in", "checkEmail": "Almost done! We sent a confirmation link to {{email}}. Open it, then log in."
+  },
+  "leaderboard": { "title": "Leaderboard", "rank": "Rank", "player": "Player", "rating": "Rating", "record": "Won / Drawn / Lost", "empty": "No players yet. Be the first!" },
+  "profile": { "title": "Profile", "avatar": "Choose an avatar", "history": "Finished games", "noGames": "No finished games yet", "win": "Win", "loss": "Loss", "draw": "Draw" },
+  "errors": {
+    "unknown": "Something went wrong. Please try again.", "network": "No connection to the server. Check your internet and try again.", "not_configured": "Online play is not configured.",
+    "engine": "The chess engine could not be loaded. Reload the page to try again.",
+    "not_authenticated": "Please log in first.", "illegal_move": "That move is not legal.", "not_your_turn": "It's not your turn.", "game_over": "The game is already over.",
+    "conflict": "The game has changed. Please try again.", "draw_too_soon": "You can't offer a draw yet. Try again in a few moves.", "no_draw_offer": "The draw offer is no longer available.",
+    "not_found": "Game not found.", "clock_running": "There is still time on the clock.",
+    "invalid_credentials": "Wrong email or password.", "email_not_confirmed": "Confirm your email first. Check your inbox.",
+    "user_already_exists": "This email is already registered.", "email_exists": "This email is already registered.", "weak_password": "The password is too weak. Use a longer one.",
+    "email_address_invalid": "This email address is not valid.", "validation_failed": "Check the email and password.",
+    "over_email_send_rate_limit": "Too many emails sent. Try again later.", "over_request_rate_limit": "Too many attempts. Try again later.",
+    "username_taken": "This username is already taken.", "username_invalid": "Use 3–20 letters, digits, _ or -."
+  }
+}
