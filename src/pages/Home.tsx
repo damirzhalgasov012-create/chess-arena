@@ -11,6 +11,7 @@ import { newConfig } from '../game/localConfig.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
 import { findTime, TIME_CONTROLS, type TimeChoice, type TimeKey } from '../lib/timeControls.ts';
+import { StandFigure } from '../stand/StandFigure.tsx';
 import { useAuth } from '../online/auth.tsx';
 import { configured, errorKey, supabase } from '../online/supabase.ts';
 import { useMatchmaking } from '../online/useMatchmaking.ts';
@@ -47,23 +48,23 @@ function TimeCards({ value, onChange, allowNone }: { value: TimeChoice; onChange
   );
 }
 
-export function Home() {
+export function Home({ stand }: { stand?: boolean }) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>((useLocation().state as { view?: View } | null)?.view ?? 'main');
   return (
-    <main className="game home">
-      <div className="board-col"><Board fen={START_FEN} orientation="w" /></div>
+    <main className={`game home ${stand ? 'stand-mode' : ''}`}>
+      <div className="board-col"><Board fen={START_FEN} orientation="w">{stand && <div className="home-stand"><StandFigure /></div>}</Board></div>
       <aside className="sidebar panel">
-        {view === 'main' && <MainPanel open={setView} />}
-        {view === 'computer' && <Sub title={t('computer.title')} back={() => setView('main')}><ComputerSetup /></Sub>}
+        {view === 'main' && (stand ? <StandMain open={setView} /> : <MainPanel open={setView} />)}
+        {view === 'computer' && <Sub title={t('computer.title')} back={() => setView('main')}><ComputerSetup stand={stand} /></Sub>}
         {view === 'friend' && (
           <Sub title={t('friend.title')} back={() => setView('main')}>
             <Option piece="wP" title={t('friend.same')} hint={t('friend.sameHint')} onClick={() => setView('same')} />
             <Option piece="bN" title={t('friend.online')} hint={t('friend.onlineHint')} onClick={() => setView('online')} />
           </Sub>
         )}
-        {view === 'same' && <Sub title={t('friend.same')} back={() => setView('friend')}><FriendSetup /></Sub>}
-        {view === 'online' && <Sub title={t('friend.online')} back={() => setView('friend')}><InviteSetup /></Sub>}
+        {view === 'same' && <Sub title={t('friend.same')} back={() => setView('friend')}><FriendSetup stand={stand} /></Sub>}
+        {view === 'online' && <Sub title={t('friend.online')} back={() => setView('friend')}><InviteSetup stand={stand} /></Sub>}
       </aside>
     </main>
   );
@@ -148,6 +149,35 @@ function MainPanel({ open }: { open: (v: View) => void }) {
       {ready && !session && <p className="muted center small-text">{t('home.loginToPlay')}</p>}
       <Option piece="bQ" title={t('home.computer')} hint={t('home.computerHint')} onClick={() => open('computer')} />
       <Option piece="wP" title={t('home.friend')} hint={t('home.friendHint')} onClick={() => open('friend')} />
+      <button className="option stand-entry" onClick={() => navigate('/stand')}>
+        <span className="option-icon"><StandFigure /></span>
+        <span><b>{t('stand.title')}</b><small>{t('stand.hint')}</small></span>
+      </button>
+      <Option piece="wR" title={t('home.importPgn')} hint={t('home.importHint')} onClick={() => setImporting(true)} />
+      {importing && <ImportPgn onClose={() => setImporting(false)} />}
+    </>
+  );
+}
+
+/** Stand Battle's own start page: pick a stand, then an opponent. */
+function StandMain({ open }: { open: (v: View) => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [importing, setImporting] = useState(false);
+  return (
+    <>
+      <div className="panel-head">
+        <button className="icon-btn" onClick={() => navigate('/')} aria-label={t('common.back')} title={t('common.back')}>←</button>
+        <h1>{t('stand.title')}</h1>
+      </div>
+      <h3>{t('stand.pick')}</h3>
+      <button className="stand-card selected" aria-pressed="true">
+        <StandFigure />
+        <span><b>D4C</b><small>Dirty Deeds Done Dirt Cheap</small><small>{t('stand.tagline')}</small></span>
+      </button>
+      <p className="muted small-text">{t('stand.both')}</p>
+      <Option piece="bQ" title={t('home.computer')} hint={t('home.computerHint')} onClick={() => open('computer')} />
+      <Option piece="wP" title={t('home.friend')} hint={t('home.friendHint')} onClick={() => open('friend')} />
       <Option piece="wR" title={t('home.importPgn')} hint={t('home.importHint')} onClick={() => setImporting(true)} />
       {importing && <ImportPgn onClose={() => setImporting(false)} />}
     </>
@@ -174,7 +204,7 @@ function ColorCards({ value, onChange }: { value: Color | 'random'; onChange: (c
   );
 }
 
-function InviteSetup() {
+function InviteSetup({ stand }: { stand?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -186,7 +216,7 @@ function InviteSetup() {
     if (!configured) return toast(t('errors.not_configured'));
     if (!session) return navigate('/auth');
     setBusy(true);
-    const { data, error } = await supabase.rpc('create_invite', { p_time_control: time, p_color: choice });
+    const { data, error } = await supabase.rpc('create_invite', { p_time_control: time, p_color: choice, ...(stand && { p_stand: 'd4c' }) });
     if (!error) return navigate(`/invite/${data}`);
     setBusy(false);
     toast(t(errorKey(error)));
@@ -201,7 +231,7 @@ function InviteSetup() {
   );
 }
 
-function ComputerSetup() {
+function ComputerSetup({ stand }: { stand?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const saved = load<{ level: LevelId; choice: Color | 'random'; time: TimeChoice }>('local', 'computer');
@@ -210,7 +240,7 @@ function ComputerSetup() {
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
   const start = () => {
     save('local', 'computer', { level, choice, time });
-    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time }) } });
+    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time, stand }) } });
   };
   return (
     <>
@@ -230,7 +260,7 @@ function ComputerSetup() {
   );
 }
 
-function FriendSetup() {
+function FriendSetup({ stand }: { stand?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { settings, set } = useSettings();
@@ -242,7 +272,7 @@ function FriendSetup() {
       e.preventDefault();
       save('local', 'friend', { names, time });
       const filled = { w: names.w.trim() || t('friend.player1'), b: names.b.trim() || t('friend.player2') };
-      navigate('/game', { state: { config: newConfig({ mode: 'friend', names: filled, time }) } });
+      navigate('/game', { state: { config: newConfig({ mode: 'friend', names: filled, time, stand }) } });
     }}>
       {(['w', 'b'] as const).map((c) => (
         <label key={c} className="field">

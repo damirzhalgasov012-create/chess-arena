@@ -1,5 +1,5 @@
 import { Chess, type Square } from 'chess.js';
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Chessboard } from 'react-chessboard';
 import { type Color, kingInCheck, type MoveInput } from '../game/chess.ts';
@@ -21,6 +21,13 @@ export interface BoardProps {
   lastMove?: { from: string; to: string } | null;
   badge?: { square: string; grade: string; icon: string } | null;
   arrow?: { from: string; to: string } | null;
+  /** Choosing squares for an ability; replaces ordinary moves while set. */
+  pick?: { squares: string[]; selected?: string; step: 'from' | 'to'; onPick: (square: string) => void } | null;
+  /** Temporary copies and the turns they have left. */
+  marks?: { square: string; left: number }[];
+  /** Pieces jump instead of sliding (an effect is moving them). */
+  still?: boolean;
+  children?: ReactNode;
 }
 
 function squarePosition(square: string, orientation: Color) {
@@ -29,12 +36,12 @@ function squarePosition(square: string, orientation: Color) {
   return orientation === 'w' ? { col, row } : { col: 7 - col, row: 7 - row };
 }
 
-export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arrow }: BoardProps) {
+export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arrow, pick, marks, still, children }: BoardProps) {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const chess = useMemo(() => new Chess(fen, { skipValidation: true }), [fen]);
   const turn = chess.turn();
-  const movable = !!onMove && !!canMove?.(turn);
+  const movable = !pick && !!onMove && !!canMove?.(turn);
 
   // Selection belongs to one position; a new position drops it.
   const [picked, setPicked] = useState<{ fen: string; from: string; promoteTo?: string } | null>(null);
@@ -57,6 +64,7 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
   };
 
   const click = (square: string) => {
+    if (pick) return pick.onPick(square);
     if (!movable) return;
     if (active?.promoteTo) return setPicked(null);
     if (selected && selected !== square && attempt(selected, square) !== 'none') return;
@@ -68,12 +76,17 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
     const layers: Record<string, string[]> = {};
     const add = (sq: string, layer: string) => (layers[sq] ??= []).push(layer);
     if (settings.legalMoves) for (const m of targets) add(m.to, m.captured ? RING : DOT);
+    if (pick) {
+      const tone = pick.step === 'to' ? 'rgba(90,220,120,.5)' : 'rgba(128,96,255,.55)';
+      for (const sq of pick.squares) add(sq, `linear-gradient(${tone}, ${tone})`);
+      if (pick.selected) add(pick.selected, 'linear-gradient(rgba(167,139,250,.9), rgba(167,139,250,.9))');
+    }
     const king = kingInCheck(fen);
     if (king) add(king, CHECK);
     const tint = `linear-gradient(${HIGHLIGHT}, ${HIGHLIGHT})`;
     for (const sq of new Set([lastMove?.from, lastMove?.to, selected])) if (sq) add(sq, tint);
     return Object.fromEntries(Object.entries(layers).map(([sq, l]) => [sq, { backgroundImage: l.join(', ') }]));
-  }, [targets, fen, lastMove?.from, lastMove?.to, selected, settings.legalMoves]);
+  }, [targets, fen, lastMove?.from, lastMove?.to, selected, settings.legalMoves, pick]);
 
   const promo = active?.promoteTo ? squarePosition(active.promoteTo, orientation) : null;
   const mark = badge ? squarePosition(badge.square, orientation) : null;
@@ -90,7 +103,7 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
         lightSquareNotationStyle: { color: '#779556' },
         dropSquareStyle: movable ? { boxShadow: 'inset 0 0 0 4px rgba(255,255,255,.75)' } : NO_STYLE,
         squareStyles: styles,
-        animationDurationInMs: 180,
+        animationDurationInMs: still ? 0 : 180,
         allowDragging: movable,
         dragActivationDistance: 4,
         canDragPiece: ({ piece }) => movable && piece.pieceType[0] === turn,
@@ -100,6 +113,11 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
         onSquareClick: ({ square }) => click(square),
         arrows: arrow ? [{ startSquare: arrow.from, endSquare: arrow.to, color: 'rgba(129,182,76,.9)' }] : [],
       }} />
+      {marks?.map((m) => {
+        const p = squarePosition(m.square, orientation);
+        return <span key={m.square} className="copy-mark" style={{ left: `${p.col * 12.5}%`, top: `${p.row * 12.5}%` }}><i>{m.left || '…'}</i></span>;
+      })}
+      {children}
       {mark && badge && (
         <span className={`badge grade-${badge.grade}`} style={{ left: `${(mark.col + 1) * 12.5}%`, top: `${mark.row * 12.5}%` }}
           title={t(`review.grade.${badge.grade}`)}>{badge.icon}</span>

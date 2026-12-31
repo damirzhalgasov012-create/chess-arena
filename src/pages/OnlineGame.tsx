@@ -4,8 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PlayerInfo } from '../components/GameParts.tsx';
 import { GameView } from '../components/GameView.tsx';
 import { useToast } from '../components/ui.tsx';
-import { buildPgn, type Color, type MoveInput, type Outcome, other, outcomeOf, replay } from '../game/chess.ts';
+import { buildPgn, type Color, type MoveInput, replay, type Outcome, other } from '../game/chess.ts';
 import { remaining } from '../game/localGame.ts';
+import { buildStandPgn, isFast, pauseFor, playOut, playToken, RESCUE_MS } from '../stand/game.ts';
 import { useAuth } from '../online/auth.tsx';
 import { errorKey, gameAction, type GameAction, type GameRow, type Profile, supabase } from '../online/supabase.ts';
 
@@ -86,22 +87,23 @@ function OnlineGame({ id }: { id: string }) {
     const base = game?.moves ?? [];
     return pending && pending.ply === base.length ? [...base, pending.san] : base;
   }, [game?.moves, pending]);
-  const { chess, moves } = useMemo(() => replay(sans), [sans]);
+  const isStand = !!game?.stand;
+  const fast = isFast(game?.time_control ?? '');
+  const { moves, turn, stand, rescue, outcome: over } = useMemo(() => playOut(sans, isStand), [sans, isStand]);
   const me: Color | null = !game || !userId ? null : game.white_id === userId ? 'w' : game.black_id === userId ? 'b' : null;
-  const turn = chess.turn();
 
   const clock = useMemo(() => {
     if (!game) return null;
     const ms = { w: game.white_ms, b: game.black_ms };
     let since: number | null = Date.parse(game.last_move_at) - offset;
     if (pending && sans.length > game.moves.length) {
-      const mover = other(turn);
-      ms[mover] = remaining(ms[mover], since, pending.at) + game.increment_ms;
-      since = pending.at;
+      const last = moves.at(-1)!;
+      ms[last.color] = remaining(ms[last.color], since, pending.at) + (last.ability === 'nv' ? 0 : game.increment_ms);
+      since = pending.at + pauseFor(last.ability, fast);
     }
-    if (game.status === 'finished' || outcomeOf(chess)) since = null;
+    if (game.status === 'finished' || over) since = null;
     return { ms, since, active: turn };
-  }, [game, offset, pending, sans.length, turn, chess]);
+  }, [game, offset, pending, sans.length, turn, moves, over, fast]);
 
   const act = useCallback(async (action: GameAction, extra?: object) => {
     try {
@@ -126,9 +128,11 @@ function OnlineGame({ id }: { id: string }) {
     if (!active || !me || since === null) return;
     let timer: ReturnType<typeof setTimeout>;
     const claim = async () => { if (!(await act('claim_timeout'))) timer = setTimeout(claim, 1500); };
-    timer = setTimeout(claim, remaining(left, since, Date.now()) + 200);
+    // An unanswered mate ends the game just as a fallen flag does.
+    const mateIn = rescue ? since + RESCUE_MS + 1700 - Date.now() : Infinity;
+    timer = setTimeout(claim, Math.max(0, Math.min(mateIn, remaining(left, since, Date.now()) + Math.max(0, since - Date.now()) + 200)));
     return () => clearTimeout(timer);
-  }, [active, me, since, left, act]);
+  }, [active, me, since, left, act, rescue]);
 
   const [flipped, setFlipped] = useState(false);
 
@@ -143,10 +147,13 @@ function OnlineGame({ id }: { id: string }) {
   };
   const players = { w: player('w'), b: player('b') };
 
-  const move = (m: MoveInput) => {
-    const { chess: next } = replay(sans);
+  const move = (m: MoveInput | string) => {
+    // Love Train's results come from the server, so there is nothing to show yet.
+    if (m === 'LT') return void act('move', { move: m, ply: game.moves.length });
     let san: string;
-    try { san = next.move(m).san; } catch { return; }
+    try {
+      san = stand ? playToken(stand, m).ply.token : replay(sans).chess.move(m).san;
+    } catch { return; }
     setPending({ ply: game.moves.length, san, at: Date.now() });
     void act('move', { move: san, ply: game.moves.length });
   };
@@ -162,12 +169,17 @@ function OnlineGame({ id }: { id: string }) {
       orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
       canMove={(c) => active && c === me && c === turn && !pending}
       onMove={move}
-      pgn={() => game.pgn ?? buildPgn(sans, { event: 'Online game', white: players.w.name, black: players.b.name, timeControl: game.time_control, outcome })}
-      onNewGame={() => navigate('/', { state: game.rated ? { queue: game.time_control } : { view: 'online' } })}
+      pgn={() => game.pgn ?? (isStand ? buildStandPgn : buildPgn)(sans, { event: 'Online game', white: players.w.name, black: players.b.name, timeControl: game.time_control, outcome })}
+      onNewGame={() => navigate(isStand ? '/stand' : '/', { state: game.rated ? { queue: game.time_control } : { view: 'online' } })}
       onResign={() => void act('resign')}
       onOfferDraw={() => void act('offer_draw')}
       drawPending={!!me && game.draw_offer === me}
       abortable={game.moves.length < 2}
+      stand={stand && me ? {
+        state: stand, side: me, canAct: active && turn === me && !pending, fast, onAbility: move,
+        rescue: rescue && active ? { until: turn === me && clock?.since ? clock.since + RESCUE_MS : null, mine: turn === me } : null,
+        onAcceptMate: () => void act('accept_mate'),
+      } : undefined}
       banner={!outcome && me && game.draw_offer === other(me) && (
         <div className="draw-banner" role="alert">
           <span>½ {t('game.drawIncoming')}</span>

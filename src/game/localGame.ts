@@ -1,5 +1,20 @@
 import { type Color, type MoveInput, type Outcome, other, outcomeOf, replay, timeoutOutcome } from './chess.ts';
 
+/** Move rules behind the clocks and history: classic chess or Stand Battle. */
+export interface Rules {
+  fen(sans: string[]): string;
+  /** Throws on an illegal move. `pause`: ms the clocks wait; `bonus`: the move earns its increment. */
+  play(sans: string[], move: MoveInput | string): { sans: string[]; outcome: Outcome | null; pause: number; bonus: boolean };
+}
+export const classicRules: Rules = {
+  fen: (sans) => replay(sans).chess.fen(),
+  play(sans, move) {
+    const { chess } = replay(sans);
+    chess.move(move);
+    return { sans: chess.history(), outcome: outcomeOf(chess), pause: 0, bonus: true };
+  },
+};
+
 export interface Clocks { w: number; b: number }
 
 export interface LocalState {
@@ -29,26 +44,24 @@ export function initialState(time: { baseMs: number; incMs: number } | null): Lo
   };
 }
 
-export const turnOf = (s: LocalState): Color => (s.sans.length % 2 ? 'b' : 'w');
-
 export function remaining(ms: number, since: number | null, now: number): number {
   return since === null ? ms : Math.max(0, ms - Math.max(0, now - since));
 }
 
-function settle(s: LocalState, now: number): Clocks {
-  const turn = turnOf(s);
+function settle(s: LocalState, turn: Color, now: number): Clocks {
   return { ...s.ms, [turn]: remaining(s.ms[turn], s.since, now) };
 }
 
-export function localReducer(s: LocalState, a: LocalAction): LocalState {
+export const createReducer = (rules: Rules) => (s: LocalState, a: LocalAction): LocalState => {
   if (a.type === 'reset') return a.state;
   if (s.outcome) return s;
-  const turn = turnOf(s);
-  const ms = settle(s, a.now);
+  const fen = rules.fen(s.sans);
+  const turn = fen.split(' ')[1] as Color;
+  const ms = settle(s, turn, a.now);
   const flagged = s.timed && s.since !== null && ms[turn] <= 0;
 
   if (flagged) {
-    return { ...s, ms, since: null, outcome: timeoutOutcome(replay(s.sans).chess.fen(), turn) };
+    return { ...s, ms, since: null, outcome: timeoutOutcome(fen, turn) };
   }
   switch (a.type) {
     case 'flag':
@@ -65,22 +78,23 @@ export function localReducer(s: LocalState, a: LocalAction): LocalState {
       };
     }
     case 'move': {
-      const { chess } = replay(s.sans);
+      let played: ReturnType<Rules['play']>;
       try {
-        chess.move(a.move);
+        played = rules.play(s.sans, a.move);
       } catch {
         return s;
       }
-      const outcome = outcomeOf(chess);
+      const { sans, outcome, pause } = played;
       // The clock starts with White's first move, which earns no increment.
-      const bonus = s.timed && s.since !== null ? s.incMs : 0;
+      const bonus = s.timed && s.since !== null && played.bonus ? s.incMs : 0;
       return {
-        ...s, sans: chess.history(), log: [...s.log, ms],
+        ...s, sans, log: [...s.log, ms],
         ms: { ...ms, [turn]: ms[turn] + bonus },
-        since: s.timed && !outcome ? a.now : null, outcome,
+        since: s.timed && !outcome ? a.now + pause : null, outcome,
       };
     }
   }
-}
+};
+export const localReducer = createReducer(classicRules);
 
 export const opponentWins = (loser: Color): Outcome => ({ result: other(loser) === 'w' ? '1-0' : '0-1', reason: 'resign' });

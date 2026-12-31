@@ -3,7 +3,7 @@ import { supabase } from './supabase.ts';
 
 export interface InviteState {
   status: 'waiting' | 'started' | 'gone';
-  game_id?: string; time_control?: string; host?: string; avatar?: string; mine?: boolean;
+  game_id?: string; time_control?: string; host?: string; avatar?: string; stand?: string | null; mine?: boolean;
 }
 
 export async function joinInvite(id: string): Promise<InviteState> {

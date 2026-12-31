@@ -17,7 +17,7 @@ export interface Profile {
 }
 export interface GameRow {
   id: string; white_id: string | null; black_id: string | null;
-  time_control: string; rated: boolean; increment_ms: number; white_ms: number; black_ms: number;
+  time_control: string; rated: boolean; stand: string | null; increment_ms: number; white_ms: number; black_ms: number;
   moves: string[]; status: 'active' | 'finished';
   result: '1-0' | '0-1' | '1/2-1/2' | '*' | null; reason: string | null;
   draw_offer: 'w' | 'b' | null; white_rating: number; black_rating: number;
@@ -43,7 +43,7 @@ export function errorKey(e: unknown): string {
   return 'errors.unknown';
 }
 
-export type GameAction = 'move' | 'resign' | 'offer_draw' | 'accept_draw' | 'decline_draw' | 'claim_timeout';
+export type GameAction = 'move' | 'resign' | 'offer_draw' | 'accept_draw' | 'decline_draw' | 'claim_timeout' | 'accept_mate';
 
 export async function gameAction(id: string, action: GameAction, extra: object = {}): Promise<void> {
   const { error } = await supabase.functions.invoke('game', { region, body: { game_id: id, action, ...extra } });

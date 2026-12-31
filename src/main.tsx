@@ -37,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
             <Routes>
               <Route path="/" element={<Start />} />
               <Route path="/invite/:id" element={<InvitePage />} />
+              <Route path="/stand" element={<Home key="stand" stand />} />
               <Route path="/game" element={<LocalGamePage />} />
               <Route path="/online/:id" element={<OnlineGamePage />} />
               <Route path="/review" element={<ReviewPage />} />

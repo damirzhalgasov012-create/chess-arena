@@ -39,6 +39,25 @@
     "unrated": "Friendly game, ratings don't change",
     "gone": "This invitation is no longer valid. Ask your friend for a new link."
   },
+  "stand": {
+    "title": "Play with a Stand",
+    "hint": "Chess where the king has a Stand: D4C",
+    "pick": "Choose a Stand",
+    "tagline": "Five powers drawn from parallel worlds",
+    "both": "Both kings have a Stand. Ratings don't change in this mode.",
+    "about": {"bw": "Teleport one of your pieces to a free square", "ps": "Create a copy of your piece for 3 turns", "de": "Destroy an enemy piece with its double", "nv": "When mated: the king takes the place of a pawn", "lt": "When in check: throw the attacker away and strike"},
+    "status": {"ready": "Ready", "cooldown": "Turns until ready: {{count}}", "spent": "No uses left", "copies": "Three copies already on the board", "noTarget": "No valid target", "needsCheck": "Only when in check", "needsMate": "Only when checkmated", "mated": "Can't save you from mate"},
+    "left": "left: {{left}}",
+    "queenUsed": "queen already used",
+    "choosePiece": "Choose one of your pieces",
+    "chooseSquare": "Choose a square",
+    "chooseEnemy": "Choose an enemy piece",
+    "choosePawn": "Choose the pawn your king will replace",
+    "rescue": "Checkmate! Save yourself with your Stand",
+    "rescueWait": "Checkmate! Your opponent can still escape",
+    "acceptMate": "Accept Defeat",
+    "enemy": "Opponent's Stand"
+  },
   "game": {
     "you": "You", "moves": "Moves", "noMoves": "No moves yet", "newGame": "New Game", "flip": "Flip Board", "undo": "Undo",
     "resign": "Resign", "abort": "Abort", "draw": "Offer Draw", "drawOffered": "Draw offered", "pgn": "PGN", "review": "Game Review",
@@ -60,6 +79,8 @@
     }
   },
   "settings": {
+    "volume": "Volume", "standVolume": "Stand power volume", "standFx": "Power animations",
+    "fx": {"full": "Full", "quick": "Quick", "calm": "Calm", "off": "Off"},
     "title": "Settings", "sound": "Move sounds", "autoFlip": "Auto-flip the board", "autoFlipHint": "Same-device games: turn the board after each move",
     "evalBar": "Evaluation bar", "evalBarHint": "Hidden during online games for fair play", "legalMoves": "Show legal moves"
   },

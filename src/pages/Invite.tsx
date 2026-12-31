@@ -66,10 +66,11 @@ export function InvitePage() {
   if (!invite) return error ? <Notice text={t(error)} to="/" label={t('nav.play')} /> : <p className="page-note">{t('app.loading')}</p>;
 
   const cancel = () => {
-    void supabase.rpc('cancel_invite', { p_id: id }).then(() => navigate('/'));
+    void supabase.rpc('cancel_invite', { p_id: id }).then(() => navigate(invite.stand ? '/stand' : '/'));
   };
   return (
-    <main className="page narrow">
+    <main className={`page narrow ${invite.stand ? 'stand-mode' : ''}`}>
+      {invite.stand && <p className="stand-tag">{t('stand.title')} · D4C</p>}
       {invite.mine ? <HostView id={id} time={invite.time_control!} onCancel={cancel} /> : (
         <div className="stack center invite">
           <Avatar id={invite.avatar!} size={84} />

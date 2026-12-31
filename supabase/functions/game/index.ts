@@ -2,6 +2,9 @@
 import { Chess } from 'chess.js';
 import { createClient } from '@supabase/supabase-js';
 import { type Color, type Outcome, other, outcomeOf, timeoutOutcome, winFor } from './rules.ts';
+import {
+  isFast, mateOutcome, pauseFor, playToken, replayStand, RESCUE_MS, rollLoveTrain, standOutcome, turnOfFen, writeStandPgn,
+} from './stand.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -17,7 +20,9 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
   auth: { persistSession: false },
 });
 
-const ACTIONS = ['move', 'resign', 'offer_draw', 'accept_draw', 'decline_draw', 'claim_timeout'];
+const ACTIONS = ['move', 'resign', 'offer_draw', 'accept_draw', 'decline_draw', 'claim_timeout', 'accept_mate'];
+/** Extra time for a saving ability to travel over the network. */
+const RESCUE_GRACE_MS = 1500;
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -38,8 +43,10 @@ Deno.serve(async (req: Request) => {
     if (g.status !== 'active') return fail('game_over', 409);
 
     const chess = new Chess();
-    for (const san of g.moves) chess.move(san);
-    const turn = chess.turn() as Color;
+    let stand = g.stand ? replayStand(g.moves).state : null;
+    let moves: string[] = g.moves;
+    if (!stand) for (const san of g.moves) chess.move(san);
+    const turn = stand ? turnOfFen(stand.fen) : chess.turn() as Color;
 
     const now = Date.now();
     const clock: Record<Color, number> = { w: g.white_ms, b: g.black_ms };
@@ -48,17 +55,16 @@ Deno.serve(async (req: Request) => {
     const finish = async (o: Outcome) => {
       const { data: names } = await db.from('profiles').select('id, username').in('id', [g.white_id, g.black_id]);
       const name = (id: string) => names?.find((p: { id: string }) => p.id === id)?.username ?? '?';
-      chess.setHeader('Event', 'Online game');
-      chess.setHeader('Date', g.created_at.slice(0, 10).replaceAll('-', '.'));
-      chess.setHeader('White', name(g.white_id));
-      chess.setHeader('Black', name(g.black_id));
-      chess.setHeader('Result', o.result);
-      chess.setHeader('TimeControl', g.time_control);
-      chess.setHeader('Termination', o.reason);
+      const headers: Record<string, string> = {
+        Event: 'Online game', Date: g.created_at.slice(0, 10).replaceAll('-', '.'),
+        White: name(g.white_id), Black: name(g.black_id),
+        Result: o.result, TimeControl: g.time_control, Termination: o.reason,
+      };
+      for (const k in headers) chess.setHeader(k, headers[k]);
       const { data: ok, error } = await db.rpc('finish_game', {
-        p_id: g.id, p_version: g.version, p_moves: chess.history(),
+        p_id: g.id, p_version: g.version, p_moves: moves,
         p_white_ms: Math.round(clock.w), p_black_ms: Math.round(clock.b),
-        p_result: o.result, p_reason: o.reason, p_pgn: chess.pgn(),
+        p_result: o.result, p_reason: o.reason, p_pgn: stand ? writeStandPgn(moves, headers) : chess.pgn(),
       });
       if (error) throw error;
       return ok ? json({ ok: true }) : fail('conflict', 409);
@@ -75,25 +81,47 @@ Deno.serve(async (req: Request) => {
     const aborted: Outcome = { result: '*', reason: 'aborted' };
 
     // A flag that has already fallen beats whatever was requested.
-    if (clock[turn] <= 0) return await finish(early ? aborted : timeoutOutcome(chess.fen(), turn));
+    if (clock[turn] <= 0) return await finish(early ? aborted : timeoutOutcome(stand?.fen ?? chess.fen(), turn));
+
+    // Stand games: a mated player has a few seconds to answer with an ability.
+    const mated = !!stand && standOutcome(stand) === 'rescue';
+    const late = mated && now > Date.parse(g.last_move_at) + RESCUE_MS + RESCUE_GRACE_MS;
+    if (late || (mated && action === 'accept_mate' && turn === me)) return await finish(mateOutcome(stand!));
 
     switch (action) {
       case 'move': {
         if (turn !== me) return fail('not_your_turn', 409);
         if (ply !== g.moves.length) return fail('conflict', 409);
+        let over: Outcome | null;
+        let pause = 0;
+        let bonus = g.increment_ms;
         try {
-          chess.move(move);
+          if (stand) {
+            // Love Train's random results are rolled here, never by the player.
+            const token = String(move).startsWith('LT') ? rollLoveTrain(stand) : String(move);
+            if (!token) return fail('illegal_move', 422);
+            const played = playToken(stand, token);
+            stand = played.state;
+            moves = [...moves, played.ply.token];
+            const result = standOutcome(stand);
+            over = result === 'rescue' ? null : result;
+            pause = pauseFor(played.ply.ability, isFast(g.time_control));
+            if (played.ply.ability === 'nv') bonus = 0; // the same player still has to move
+          } else {
+            chess.move(move);
+            moves = chess.history();
+            over = outcomeOf(chess as Parameters<typeof outcomeOf>[0]);
+          }
         } catch {
           return fail('illegal_move', 422);
         }
-        const over = outcomeOf(chess as Parameters<typeof outcomeOf>[0]);
-        clock[me] += g.increment_ms;
+        clock[me] += bonus;
         if (over) return await finish(over);
         return await update({
-          moves: chess.history(),
+          moves,
           white_ms: Math.round(clock.w),
           black_ms: Math.round(clock.b),
-          last_move_at: new Date(now).toISOString(),
+          last_move_at: new Date(now + pause).toISOString(),
           // Moving declines the opponent's offer; your own stays open.
           draw_offer: g.draw_offer === me ? me : null,
         });

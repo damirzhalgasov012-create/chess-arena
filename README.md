@@ -15,6 +15,7 @@ npm run build    # type-check + production build in dist/
 - `src/pages`, `src/components` – screens and shared UI (`GameView` serves every game mode)
 - `src/game` – pure local game logic; `src/engine` – Stockfish wrapper, evaluation, grading
 - `src/online` – auth, matchmaking, friend invites, requests to the server
+- `src/stand` – Stand Battle: effects, sounds, ability panel, computer opponent; its rules are in `supabase/functions/game/stand.ts`
 - `supabase/migrations` – tables, row-level security, matchmaking, Elo
 - `supabase/functions/game` – validates every online move, clock and result; `rules.ts` is shared with the browser
 

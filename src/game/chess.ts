@@ -15,7 +15,7 @@ export function replay(sans: string[]): { chess: Chess; moves: Move[] } {
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /** Pieces each side has taken, plus the material balance (positive = White ahead). */
-export function captured(moves: Move[], fen: string) {
+export function captured(moves: { color: Color; captured?: string }[], fen: string) {
   const taken: Record<Color, string[]> = { w: [], b: [] };
   for (const m of moves) if (m.captured) taken[m.color].push(m.captured);
   for (const c of ['w', 'b'] as const) taken[c].sort((a, b) => VALUE[a] - VALUE[b]);
@@ -29,20 +29,21 @@ export function captured(moves: Move[], fen: string) {
 
 export function kingInCheck(fen: string): string | null {
   const chess = new Chess(fen, { skipValidation: true });
-  return chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : null;
+  return chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null : null;
 }
 
 export interface PgnInfo { white: string; black: string; event: string; timeControl?: string; outcome: Outcome | null }
 
+export function pgnHeaders(info: PgnInfo): Record<string, string> {
+  return {
+    Event: info.event, Date: new Date().toISOString().slice(0, 10).replaceAll('-', '.'),
+    White: info.white, Black: info.black, Result: info.outcome?.result ?? '*',
+    ...(info.timeControl && { TimeControl: info.timeControl }), ...(info.outcome && { Termination: info.outcome.reason }),
+  };
+}
 export function buildPgn(sans: string[], info: PgnInfo): string {
   const { chess } = replay(sans);
-  chess.setHeader('Event', info.event);
-  chess.setHeader('Date', new Date().toISOString().slice(0, 10).replaceAll('-', '.'));
-  chess.setHeader('White', info.white);
-  chess.setHeader('Black', info.black);
-  chess.setHeader('Result', info.outcome?.result ?? '*');
-  if (info.timeControl) chess.setHeader('TimeControl', info.timeControl);
-  if (info.outcome) chess.setHeader('Termination', info.outcome.reason);
+  for (const [k, v] of Object.entries(pgnHeaders(info))) chess.setHeader(k, v);
   return chess.pgn();
 }
 

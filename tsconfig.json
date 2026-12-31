@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "locales", "supabase/functions/game/rules.ts", "vite.config.ts"]
+  "include": ["src", "tests", "locales", "supabase/functions/game/rules.ts", "supabase/functions/game/stand.ts", "vite.config.ts"]
 }

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { GameView, START_FEN } from '../components/GameView.tsx';
+import { GameView } from '../components/GameView.tsx';
 import type { PlayerInfo } from '../components/GameParts.tsx';
 import { Confirm, useToast } from '../components/ui.tsx';
 import { Engine, findLevel, type Score } from '../engine/engine.ts';
 import { buildPgn, type Color, other, replay } from '../game/chess.ts';
 import { freshState, LOCAL_KEY, type LocalConfig, newConfig, type SavedLocal } from '../game/localConfig.ts';
-import { localReducer, type LocalState, opponentWins, remaining, turnOf } from '../game/localGame.ts';
+import { createReducer, type LocalState, opponentWins, remaining } from '../game/localGame.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
+import { botToken } from '../stand/bot.ts';
+import { isFast, mateOutcome, pauseFor, playOut, buildStandPgn, RESCUE_MS, rollLoveTrain, rulesFor, START as START_FEN } from '../stand/game.ts';
 import { useAuth } from '../online/auth.tsx';
 
 /** Same-device and vs-computer games. The game survives a page reload. */
@@ -28,9 +30,11 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   const toast = useToast();
   const { settings } = useSettings();
   const { profile } = useAuth();
-  const [state, dispatch] = useReducer(localReducer, initial);
-  const { moves } = useMemo(() => replay(state.sans), [state.sans]);
-  const turn = turnOf(state);
+  const isStand = !!config.stand;
+  const fast = isFast(config.time);
+  const reducer = useMemo(() => createReducer(rulesFor(isStand, fast)), [isStand, fast]);
+  const [state, dispatch] = useReducer(reducer, initial);
+  const { moves, turn, stand, rescue } = useMemo(() => playOut(state.sans, isStand), [state.sans, isStand]);
   const human = config.mode === 'computer' ? config.human : null;
   const isOver = !!state.outcome;
 
@@ -56,10 +60,24 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   useEffect(() => {
     if (!level || isOver || turn === human) return;
     let live = true;
-    const started = Date.now();
+    // Let the player's ability finish before answering it.
+    const started = Date.now() + pauseFor(moves.at(-1)?.ability, fast);
     const left = state.timed ? remaining(state.ms[turn], state.since, started) : Infinity;
     const pause = Math.min(500, left / 40);
-    engine.current?.search(START_FEN, moves.map((m) => m.lan), {
+    if (stand) {
+      const timer = setTimeout(() => {
+        const thinking = Date.now();
+        botToken(engine.current!, stand, level, Math.max(60, Math.min(1500, left / 25))).then((r) => {
+          if (!live) return;
+          if (!r) return rescue ? dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }) : undefined;
+          botScore.current = { cp: Math.round(r.score * 100) * (turn === 'w' ? 1 : -1) };
+          const move = r.move === 'LT' ? rollLoveTrain(stand)! : r.move;
+          setTimeout(() => { if (live) dispatch({ type: 'move', move, now: Date.now() }); }, Math.max(0, pause - (Date.now() - thinking)));
+        }).catch(() => { if (live) toast(t('errors.engine')); });
+      }, started - Date.now());
+      return () => { live = false; clearTimeout(timer); engine.current?.cancel(); };
+    }
+    engine.current?.search(START_FEN, replay(state.sans).moves.map((m) => m.lan), {
       depth: level.depth, movetime: Math.max(30, Math.min(2000, left / 30)),
     }).then((r) => {
       if (!live || !r?.best) return;
@@ -77,9 +95,20 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   useEffect(() => {
     if (human || isOver) return;
     if (!settings.autoFlip) return setFacing('w');
-    const timer = setTimeout(() => setFacing(turn), 450); // let the move land first
+    const timer = setTimeout(() => setFacing(turn), 450 + pauseFor(moves.at(-1)?.ability, fast)); // let the move land first
     return () => clearTimeout(timer);
   }, [turn, human, isOver, settings.autoFlip]);
+
+  // Stand Battle: a mated player has a few seconds to answer.
+  const answers = rescue && !isOver && (!human || turn === human);
+  const [until, setUntil] = useState<number | null>(null);
+  useEffect(() => {
+    if (!answers || !stand) return setUntil(null);
+    const wait = pauseFor(moves.at(-1)?.ability, fast) + RESCUE_MS;
+    setUntil(Date.now() + wait);
+    const timer = setTimeout(() => dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }), wait);
+    return () => clearTimeout(timer);
+  }, [answers, stand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [drawAsk, setDrawAsk] = useState(false);
   const offerDraw = () => {
@@ -104,17 +133,18 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
     return human === 'w' ? { w: you, b: bot } : { w: bot, b: you };
   }, [config, profile, t, isOver, turn, human]);
 
-  const undoPlies = human && turn === human ? 2 : 1;
+  // Against the computer, undo goes back to the player's own last move.
+  const undoPlies = human ? moves.length - moves.findLastIndex((m) => m.color === human) : 1;
 
   return (
     <>
       <GameView
-        moves={moves} players={players} me={human} outcome={state.outcome} allowEval
+        moves={moves} players={players} me={human} outcome={state.outcome} allowEval={!isStand}
         clock={state.timed ? { ms: state.ms, since: state.since, active: turn } : null}
         orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
         canMove={(c) => c === turn && (!human || c === human)}
         onMove={(move) => dispatch({ type: 'move', move, now: Date.now() })}
-        pgn={() => buildPgn(state.sans, {
+        pgn={() => (isStand ? buildStandPgn : buildPgn)(state.sans, {
           event: config.mode === 'computer' ? 'vs Computer' : 'Same device', white: players.w.name, black: players.b.name,
           timeControl: config.time === 'none' ? '-' : config.time, outcome: state.outcome,
         })}
@@ -122,7 +152,16 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
         onResign={() => dispatch({ type: 'end', outcome: opponentWins(human ?? turn), now: Date.now() })}
         onOfferDraw={offerDraw}
         onUndo={() => dispatch({ type: 'undo', plies: undoPlies, now: Date.now() })}
-        canUndo={state.sans.length >= undoPlies && (!human || undoPlies === 2 || moves.at(-1)?.color === human)}
+        canUndo={human ? moves.some((m) => m.color === human) : moves.length > 0}
+        stand={stand ? {
+          state: stand, side: human ?? turn, canAct: !isOver && (!human || turn === human), fast,
+          onAbility: (token) => {
+            const move = token === 'LT' ? rollLoveTrain(stand) : token;
+            if (move) dispatch({ type: 'move', move, now: Date.now() });
+          },
+          rescue: rescue && !isOver ? { until, mine: answers } : null,
+          onAcceptMate: () => dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }),
+        } : undefined}
       />
       {drawAsk && !isOver && (
         <Confirm text={t('game.drawAsk', { name: players[turn].name })} yes={t('game.accept')} no={t('game.decline')}
