@@ -5,13 +5,13 @@ import { GameView } from '../components/GameView.tsx';
 import type { PlayerInfo } from '../components/GameParts.tsx';
 import { Confirm, useToast } from '../components/ui.tsx';
 import { Engine, findLevel, type Score } from '../engine/engine.ts';
-import { buildPgn, type Color, other, replay } from '../game/chess.ts';
+import { buildPgn, type Color, type PgnInfo, other, replay } from '../game/chess.ts';
 import { freshState, LOCAL_KEY, type LocalConfig, newConfig, type SavedLocal } from '../game/localConfig.ts';
 import { createReducer, type LocalState, opponentWins, remaining } from '../game/localGame.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
 import { botToken } from '../stand/bot.ts';
-import { isFast, mateOutcome, pauseFor, playOut, buildStandPgn, RESCUE_MS, rollLoveTrain, rulesFor, START as START_FEN } from '../stand/game.ts';
+import { isFast, mateOutcome, pauseFor, playOut, buildStandPgn, rollLoveTrain, rulesFor, START as START_FEN } from '../stand/game.ts';
 import { useAuth } from '../online/auth.tsx';
 
 /** Same-device and vs-computer games. The game survives a page reload. */
@@ -31,10 +31,12 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   const { settings } = useSettings();
   const { profile } = useAuth();
   const isStand = !!config.stand;
+  // The player always has a stand here; the computer only if it was given one.
+  const stands = !isStand ? null : config.mode === 'computer' && config.botStand === false ? config.human : 'wb';
   const fast = isFast(config.time);
-  const reducer = useMemo(() => createReducer(rulesFor(isStand, fast)), [isStand, fast]);
+  const reducer = useMemo(() => createReducer(rulesFor(stands, fast)), [stands, fast]);
   const [state, dispatch] = useReducer(reducer, initial);
-  const { moves, turn, stand, rescue } = useMemo(() => playOut(state.sans, isStand), [state.sans, isStand]);
+  const { moves, turn, stand, rescue } = useMemo(() => playOut(state.sans, stands), [state.sans, stands]);
   const human = config.mode === 'computer' ? config.human : null;
   const isOver = !!state.outcome;
 
@@ -103,17 +105,6 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
     return () => clearTimeout(timer);
   }, [turn, human, isOver, settings.autoFlip]);
 
-  // Stand Battle: a mated player has a few seconds to answer.
-  const answers = rescue && !isOver && (!human || turn === human);
-  const [until, setUntil] = useState<number | null>(null);
-  useEffect(() => {
-    if (!answers || !stand) return setUntil(null);
-    const wait = pauseFor(moves.at(-1)?.ability, fast) + RESCUE_MS;
-    setUntil(Date.now() + wait);
-    const timer = setTimeout(() => dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }), wait);
-    return () => clearTimeout(timer);
-  }, [answers, stand]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const [drawAsk, setDrawAsk] = useState(false);
   const offerDraw = () => {
     if (!human) return setDrawAsk(true);
@@ -148,7 +139,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
         orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
         canMove={(c) => c === turn && (!human || c === human)}
         onMove={(move) => dispatch({ type: 'move', move, now: Date.now() })}
-        pgn={() => (isStand ? buildStandPgn : buildPgn)(state.sans, {
+        pgn={() => (stands === null ? buildPgn : (sans: string[], info: PgnInfo) => buildStandPgn(sans, info, stands))(state.sans, {
           event: config.mode === 'computer' ? 'vs Computer' : 'Same device', white: players.w.name, black: players.b.name,
           timeControl: config.time === 'none' ? '-' : config.time, outcome: state.outcome,
         })}
@@ -163,7 +154,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
             const move = token === 'LT' ? rollLoveTrain(stand) : token;
             if (move) dispatch({ type: 'move', move, now: Date.now() });
           },
-          rescue: rescue && !isOver ? { until, mine: answers } : null,
+          rescue: rescue && !isOver ? { mine: !human || turn === human } : null,
           onAcceptMate: () => dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }),
         } : undefined}
       />

@@ -6,14 +6,14 @@ import { ExportPgn, ImportPgn } from '../components/PgnModal.tsx';
 import { captured, type Color, other } from '../game/chess.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
-import { ABILITY_NAME, replayStand, START } from './game.ts';
+import { ABILITY_NAME, replayStand, START, startState } from './game.ts';
 import { StandFx, useStandFx } from './StandFx.tsx';
 
 /** Step-by-step replay of a Stand Battle. Stockfish can't grade abilities, so there are no marks. */
-export function StandReview({ game, pgn }: { game: { headers: Record<string, string>; tokens: string[] }; pgn: string }) {
+export function StandReview({ game, pgn }: { game: { headers: Record<string, string>; tokens: string[]; stands: string }; pgn: string }) {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const { plies } = useMemo(() => replayStand(game.tokens), [game]);
+  const { plies } = useMemo(() => replayStand(game.tokens, startState(START, game.stands)), [game]);
   const [index, setIndex] = useState(0);
   const [side, setSide] = useState<Color>('w');
   const [dialog, setDialog] = useState<'export' | 'import' | null>(null);

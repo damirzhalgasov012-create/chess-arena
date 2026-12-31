@@ -4,7 +4,7 @@ import type { Color } from './chess.ts';
 import { initialState, type LocalState } from './localGame.ts';
 
 export type LocalConfig = { id: string; time: TimeChoice; stand?: boolean } & (
-  | { mode: 'computer'; level: LevelId; choice: Color | 'random'; human: Color }
+  | { mode: 'computer'; level: LevelId; choice: Color | 'random'; human: Color; /** Stand games: false leaves the computer without one. */ botStand?: boolean }
   | { mode: 'friend'; names: Record<Color, string> }
 );
 export interface SavedLocal { config: LocalConfig; state: LocalState }

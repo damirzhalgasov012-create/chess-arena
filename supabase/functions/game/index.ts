@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { createClient } from '@supabase/supabase-js';
 import { type Color, type Outcome, other, outcomeOf, timeoutOutcome, winFor } from './rules.ts';
 import {
-  isFast, mateOutcome, pauseFor, playToken, replayStand, RESCUE_MS, rollLoveTrain, standOutcome, turnOfFen, writeStandPgn,
+  isFast, mateOutcome, pauseFor, playToken, replayStand, rollLoveTrain, standOutcome, turnOfFen, writeStandPgn,
 } from './stand.ts';
 
 const cors = {
@@ -21,8 +21,6 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 });
 
 const ACTIONS = ['move', 'resign', 'offer_draw', 'accept_draw', 'decline_draw', 'claim_timeout', 'accept_mate'];
-/** Extra time for a saving ability to travel over the network. */
-const RESCUE_GRACE_MS = 1500;
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -83,10 +81,10 @@ Deno.serve(async (req: Request) => {
     // A flag that has already fallen beats whatever was requested.
     if (clock[turn] <= 0) return await finish(early ? aborted : timeoutOutcome(stand?.fen ?? chess.fen(), turn));
 
-    // Stand games: a mated player has a few seconds to answer with an ability.
-    const mated = !!stand && standOutcome(stand) === 'rescue';
-    const late = mated && now > Date.parse(g.last_move_at) + RESCUE_MS + RESCUE_GRACE_MS;
-    if (late || (mated && action === 'accept_mate' && turn === me)) return await finish(mateOutcome(stand!));
+    // Stand games: a mated player may answer with an ability while their clock runs, or give in.
+    if (action === 'accept_mate' && stand && turn === me && standOutcome(stand) === 'rescue') {
+      return await finish(mateOutcome(stand));
+    }
 
     switch (action) {
       case 'move': {

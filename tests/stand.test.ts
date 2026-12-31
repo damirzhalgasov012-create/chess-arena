@@ -138,3 +138,14 @@ test('random games: positions stay legal, games end, and replay and text agree',
   }
   expect(reasons.size).toBeGreaterThan(1);
 }, 40_000);
+
+test('a side without a stand has no abilities, and mate against it is final', () => {
+  const s = startState(undefined, 'b');
+  expect(statusOf(s, 'bw')).toBe('noStand');
+  expect(() => playToken(s, 'DE:d8')).toThrow();
+  const tokens = ['f3', 'e5', 'g4', 'Qh4'];
+  expect(standOutcome(run(s, ...tokens))).toEqual({ result: '0-1', reason: 'checkmate' });
+  const pgn = writeStandPgn(tokens, {}, 'b');
+  expect(pgn).toContain('[WhiteStand "-"]');
+  expect(readStandPgn(pgn)?.stands).toBe('b');
+});

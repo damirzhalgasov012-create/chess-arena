@@ -11,8 +11,6 @@ export const COOLDOWN: Record<Ability, number> = { bw: 4, ps: 4, de: 3, nv: 0, l
 export const LIMIT: Record<Ability, number> = { bw: 5, ps: Infinity, de: Infinity, nv: 1, lt: 3 };
 export const MAX_COPIES = 3;
 export const COPY_TURNS = 3;
-/** How long a mated player has to answer with a saving ability. */
-export const RESCUE_MS = 5000;
 
 /** Animation lengths. Clocks wait for them, so an effect never costs anyone time. */
 export const FX_MS: Record<Ability, number> = { bw: 2200, ps: 2000, de: 1900, nv: 2200, lt: 2400 };
@@ -24,7 +22,7 @@ export const pauseFor = (ability: Ability | undefined, fast: boolean) =>
 /** FEN letters, a8 first. */
 type Squares = (string | null)[];
 export interface Copy { square: string; owner: Color; left: number }
-interface Side { cd: Record<Ability, number>; used: Record<Ability, number>; queenCopied: boolean; queenErased: boolean }
+interface Side { cd: Record<Ability, number>; used: Record<Ability, number>; queenCopied: boolean; queenErased: boolean; noStand?: boolean }
 export interface StandState { fen: string; copies: Copy[]; sides: Record<Color, Side>; keys: string[] }
 
 export interface StandPly {
@@ -47,8 +45,10 @@ const side = (): Side => ({
   cd: { bw: 0, ps: 0, de: 0, nv: 0, lt: 0 }, used: { bw: 0, ps: 0, de: 0, nv: 0, lt: 0 },
   queenCopied: false, queenErased: false,
 });
-export function startState(fen = START): StandState {
-  const s: StandState = { fen, copies: [], sides: { w: side(), b: side() }, keys: [] };
+/** `stands`: which kings have a stand ("wb" is both). */
+export function startState(fen = START, stands = 'wb'): StandState {
+  const make = (c: Color): Side => (stands.includes(c) ? side() : { ...side(), noStand: true });
+  const s: StandState = { fen, copies: [], sides: { w: make('w'), b: make('b') }, keys: [] };
   return { ...s, keys: [keyOf(s)] };
 }
 export const turnOfFen = (fen: string) => fen.split(' ')[1] as Color;
@@ -118,7 +118,7 @@ const isMated = (s: StandState) => checked(readBoard(s.fen), turnOfFen(s.fen)) &
 const copyAt = (s: StandState, sq: string) => s.copies.find((c) => c.square === sq);
 const ready = (s: StandState, a: Ability) => {
   const me = s.sides[turnOfFen(s.fen)];
-  return me.cd[a] === 0 && me.used[a] < LIMIT[a];
+  return !me.noStand && me.cd[a] === 0 && me.used[a] < LIMIT[a];
 };
 const own = (s: StandState, enemy = false) => {
   const c = enemy ? other(turnOfFen(s.fen)) : turnOfFen(s.fen);
@@ -209,11 +209,12 @@ export function rollLoveTrain(s: StandState, random: () => number = Math.random)
   return `LT:${d.from}${to}${targets.length ? `x${pick(targets)}` : ''}`;
 }
 
-export type Status = 'ready' | 'cooldown' | 'spent' | 'copies' | 'noTarget' | 'needsCheck' | 'needsMate' | 'mated';
+export type Status = 'noStand' | 'ready' | 'cooldown' | 'spent' | 'copies' | 'noTarget' | 'needsCheck' | 'needsMate' | 'mated';
 
 /** Whether the side to move can use an ability, and if not, why. */
 export function statusOf(s: StandState, a: Ability, mated = isMated(s)): Status {
   const c = turnOfFen(s.fen);
+  if (s.sides[c].noStand) return 'noStand';
   if (s.sides[c].used[a] >= LIMIT[a]) return 'spent';
   if (s.sides[c].cd[a] > 0) return 'cooldown';
   if (a === 'lt') return !checked(readBoard(s.fen), c) ? 'needsCheck' : deflections(s) ? 'ready' : 'noTarget';
@@ -391,8 +392,8 @@ export function standOutcome(s: StandState): Outcome | 'rescue' | null {
 
 // ---- Text format: PGN headers with ability tokens among the moves
 
-export function writeStandPgn(tokens: string[], headers: Record<string, string>): string {
-  const { plies } = replayStand(tokens);
+export function writeStandPgn(tokens: string[], headers: Record<string, string>, stands = 'wb'): string {
+  const { plies } = replayStand(tokens, startState(START, stands));
   let last = '';
   const text = plies.map((p) => {
     const [, turn, , , , n] = p.before.split(' ');
@@ -401,12 +402,14 @@ export function writeStandPgn(tokens: string[], headers: Record<string, string>)
     last = `${n}.`;
     return `${show ? `${mark} ` : ''}${p.token}`;
   });
-  const all: Record<string, string> = { ...headers, Variant: 'Stand Battle', WhiteStand: 'D4C', BlackStand: 'D4C' };
+  const all: Record<string, string> = { ...headers, Variant: 'Stand Battle' };
+  all.WhiteStand = stands.includes('w') ? 'D4C' : '-';
+  all.BlackStand = stands.includes('b') ? 'D4C' : '-';
   const head = Object.entries(all).map(([k, v]) => `[${k} "${v.replace(/[\\"]/g, '\\$&')}"]`);
   return `${head.join('\n')}\n\n${[...text, headers.Result ?? '*'].join(' ')}`;
 }
 export const isStandPgn = (pgn: string) => /^\s*\[Variant "Stand Battle"\]/m.test(pgn);
-export function readStandPgn(pgn: string): { headers: Record<string, string>; tokens: string[] } | null {
+export function readStandPgn(pgn: string): { headers: Record<string, string>; tokens: string[]; stands: string } | null {
   const headers: Record<string, string> = {};
   const body = pgn.replace(/^\s*\[(\w+) "((?:[^"\\]|\\.)*)"\]\s*$/gm, (_, k, v) => {
     headers[k] = v.replace(/\\(.)/g, '$1');
@@ -414,10 +417,11 @@ export function readStandPgn(pgn: string): { headers: Record<string, string>; to
   });
   const tokens = body.replace(/\{[^}]*\}/g, ' ').split(/\s+/)
     .filter((x) => x && !/^(\d+\.+|1-0|0-1|1\/2-1\/2|\*)$/.test(x));
+  const stands = (headers.WhiteStand === '-' ? '' : 'w') + (headers.BlackStand === '-' ? '' : 'b');
   try {
-    replayStand(tokens);
+    replayStand(tokens, startState(START, stands));
   } catch {
     return null;
   }
-  return tokens.length ? { headers, tokens } : null;
+  return tokens.length ? { headers, tokens, stands } : null;
 }

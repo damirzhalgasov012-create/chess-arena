@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PieceIcon } from '../components/ui.tsx';
 import { type Color, other } from '../game/chess.ts';
@@ -15,8 +15,8 @@ export interface StandProps {
   canAct: boolean;
   /** Receives a full token, or just "LT": its results are rolled elsewhere. */
   onAbility: (token: string) => void;
-  /** Mate that can still be answered, and until when (null: no countdown). */
-  rescue: { until: number | null; mine: boolean } | null;
+  /** Mate that can still be answered. */
+  rescue: { mine: boolean } | null;
   onAcceptMate: () => void;
   fast: boolean;
 }
@@ -29,7 +29,7 @@ export function useAbilityChoice(stand: StandProps | undefined, busy: boolean) {
   const [raw, setChoice] = useState<Choice | null>(null);
   const state = stand?.state;
   const canAct = !!stand?.canAct && !busy;
-  // Against mate the pawns are offered straight away: there is little time.
+  // Against mate the pawns are offered straight away.
   const auto: Choice | null = canAct && stand?.rescue?.mine && statusOf(state!, 'nv') === 'ready' ? { fen: state!.fen, ability: 'nv' } : null;
   const choice = canAct && raw?.fen === state?.fen ? raw : auto;
 
@@ -82,7 +82,6 @@ export function StandPanel({ stand, control, busy }: { stand: StandProps; contro
       {rescue && (
         <div className="rescue" role="alert">
           <b>{rescue.mine ? t('stand.rescue') : t('stand.rescueWait')}</b>
-          {rescue.until && <Countdown until={rescue.until} />}
           {rescue.mine && <button className="btn small" disabled={busy} onClick={stand.onAcceptMate}>{t('stand.acceptMate')}</button>}
         </div>
       )}
@@ -119,22 +118,13 @@ export function StandPanel({ stand, control, busy }: { stand: StandProps; contro
           {control.manual && <button className="btn small" onClick={control.cancel}>{t('common.cancel')}</button>}
         </div>
       )}
-      <p className="enemy-stand" title={t('stand.enemy')}>
+      {!enemy.noStand && <p className="enemy-stand" title={t('stand.enemy')}>
         <span>{t('stand.enemy')}</span>
         {ABILITIES.map((a) => {
           const spent = enemy.used[a] >= LIMIT[a];
           return <i key={a} className={spent ? 'spent' : enemy.cd[a] ? 'waiting' : ''} title={ABILITY_NAME[a]}>{spent ? '✕' : enemy.cd[a] || ABILITY_ICON[a]}</i>;
         })}
-      </p>
+      </p>}
     </section>
   );
-}
-
-function Countdown({ until }: { until: number }) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), 200);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="countdown">{Math.min(5, Math.max(0, Math.ceil((until - Date.now()) / 1000)))}</span>;
 }

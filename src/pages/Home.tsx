@@ -234,16 +234,29 @@ function InviteSetup({ stand }: { stand?: boolean }) {
 function ComputerSetup({ stand }: { stand?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const saved = load<{ level: LevelId; choice: Color | 'random'; time: TimeChoice }>('local', 'computer');
+  const saved = load<{ level: LevelId; choice: Color | 'random'; time: TimeChoice; botStand?: boolean }>('local', 'computer');
   const [level, setLevel] = useState<LevelId>(saved?.level ?? 'beginner');
   const [choice, setChoice] = useState<Color | 'random'>(saved?.choice ?? 'w');
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
+  const [botStand, setBotStand] = useState(saved?.botStand ?? true);
   const start = () => {
-    save('local', 'computer', { level, choice, time });
-    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time, stand }) } });
+    save('local', 'computer', { level, choice, time, botStand });
+    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time, stand, botStand }) } });
   };
   return (
     <>
+      {stand && (
+        <>
+          <h3>{t('stand.bot')}</h3>
+          <div className="cards" role="group" aria-label={t('stand.bot')}>
+            {[true, false].map((v) => (
+              <button key={String(v)} className={`card ${botStand === v ? 'selected' : ''}`} aria-pressed={botStand === v} onClick={() => setBotStand(v)}>
+                {t(v ? 'stand.botWith' : 'stand.botWithout')}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <h3>{t('computer.level')}</h3>
       <div className="levels" role="group" aria-label={t('computer.level')}>
         {LEVELS.map((l, i) => (

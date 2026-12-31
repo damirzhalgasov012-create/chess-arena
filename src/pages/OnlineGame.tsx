@@ -6,7 +6,7 @@ import { GameView } from '../components/GameView.tsx';
 import { useToast } from '../components/ui.tsx';
 import { buildPgn, type Color, type MoveInput, replay, type Outcome, other } from '../game/chess.ts';
 import { remaining } from '../game/localGame.ts';
-import { buildStandPgn, isFast, pauseFor, playOut, playToken, RESCUE_MS } from '../stand/game.ts';
+import { buildStandPgn, isFast, pauseFor, playOut, playToken } from '../stand/game.ts';
 import { useAuth } from '../online/auth.tsx';
 import { errorKey, gameAction, type GameAction, type GameRow, type Profile, supabase } from '../online/supabase.ts';
 
@@ -89,7 +89,7 @@ function OnlineGame({ id }: { id: string }) {
   }, [game?.moves, pending]);
   const isStand = !!game?.stand;
   const fast = isFast(game?.time_control ?? '');
-  const { moves, turn, stand, rescue, outcome: over } = useMemo(() => playOut(sans, isStand), [sans, isStand]);
+  const { moves, turn, stand, rescue, outcome: over } = useMemo(() => playOut(sans, isStand ? 'wb' : null), [sans, isStand]);
   const me: Color | null = !game || !userId ? null : game.white_id === userId ? 'w' : game.black_id === userId ? 'b' : null;
 
   const clock = useMemo(() => {
@@ -128,11 +128,9 @@ function OnlineGame({ id }: { id: string }) {
     if (!active || !me || since === null) return;
     let timer: ReturnType<typeof setTimeout>;
     const claim = async () => { if (!(await act('claim_timeout'))) timer = setTimeout(claim, 1500); };
-    // An unanswered mate ends the game just as a fallen flag does.
-    const mateIn = rescue ? since + RESCUE_MS + 1700 - Date.now() : Infinity;
-    timer = setTimeout(claim, Math.max(0, Math.min(mateIn, remaining(left, since, Date.now()) + Math.max(0, since - Date.now()) + 200)));
+    timer = setTimeout(claim, remaining(left, since, Date.now()) + Math.max(0, since - Date.now()) + 200);
     return () => clearTimeout(timer);
-  }, [active, me, since, left, act, rescue]);
+  }, [active, me, since, left, act]);
 
   const [flipped, setFlipped] = useState(false);
 
@@ -177,7 +175,7 @@ function OnlineGame({ id }: { id: string }) {
       abortable={game.moves.length < 2}
       stand={stand && me ? {
         state: stand, side: me, canAct: active && turn === me && !pending, fast, onAbility: move,
-        rescue: rescue && active ? { until: turn === me && clock?.since ? clock.since + RESCUE_MS : null, mine: turn === me } : null,
+        rescue: rescue && active ? { mine: turn === me } : null,
         onAcceptMate: () => void act('accept_mate'),
       } : undefined}
       banner={!outcome && me && game.draw_offer === other(me) && (
