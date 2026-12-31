@@ -26,7 +26,13 @@ For another project: apply `supabase/migrations`, deploy the `game` function, up
 Under Authentication → URL Configuration, set the Site URL to where the app is hosted.
 The built-in email sender is heavily rate-limited; configure custom SMTP before launch.
 
-## Hosting
+## Hosting on GitHub Pages
+
+`docs/` is the ready-built site: https://damirzhalgasov012-create.github.io/chess-arena/
+After changing the code, run `npm run pages` (with `.env` present) and push `docs/`.
+Settings → Pages: deploy from branch `main`, folder `/docs`.
+
+## Hosting elsewhere
 
 `dist/` is a static site. Rewrite unknown paths to `index.html`.
 

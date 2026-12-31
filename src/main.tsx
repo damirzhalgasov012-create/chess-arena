@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')!).render(
     <SettingsProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
             <Header />
             <Routes>
               <Route path="/" element={<Home />} />

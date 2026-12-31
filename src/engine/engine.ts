@@ -21,7 +21,7 @@ export function parseScore(line: string, sign: 1 | -1): Score | null {
   return m[1] === 'cp' ? { cp: n } : { mate: n };
 }
 
-const FILE = '/stockfish/stockfish-19-lite-single.js';
+const FILE = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`;
 
 /**
  * One Stockfish instance in a Web Worker. Starting a search cancels the one in

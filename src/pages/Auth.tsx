@@ -29,7 +29,7 @@ export function AuthPage() {
         const { data: same } = await supabase.from('profiles').select('id').ilike('username', username.replace(/_/g, '\\_')).limit(1);
         if (same?.length) return setError('errors.username_taken');
         const { data, error } = await supabase.auth.signUp({
-          email, password, options: { data: { username }, emailRedirectTo: window.location.origin },
+          email, password, options: { data: { username }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL },
         });
         if (error) return setError(errorKey(error));
         // With confirmations on, Supabase hides existing accounts behind an empty identity list.

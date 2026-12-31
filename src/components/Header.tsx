@@ -25,7 +25,7 @@ export function Header() {
   const [open, setOpen] = useState(false);
   return (
     <header className="header">
-      <Link to="/" className="brand"><img src="/favicon.svg" alt="" width={28} height={28} /><span>Chess Arena</span></Link>
+      <Link to="/" className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} /><span>Chess Arena</span></Link>
       <nav>
         <NavLink to="/" end>{t('nav.play')}</NavLink>
         <NavLink to="/leaderboard">{t('nav.leaderboard')}</NavLink>
