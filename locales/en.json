@@ -7,7 +7,7 @@
   "time": { "title": "Time control", "bullet": "Bullet", "blitz": "Blitz", "rapid": "Rapid", "none": "No clock" },
   "home": {
     "title": "Play Chess", "online": "Play Online", "computer": "Play vs Computer", "computerHint": "Five levels, from Beginner to Master",
-    "friend": "Play with a Friend", "friendHint": "On the same device", "importPgn": "Import PGN", "importHint": "Paste a game and review it",
+    "friend": "Play with a Friend", "friendHint": "On the same device or online", "importPgn": "Import PGN", "importHint": "Paste a game and review it",
     "loginToPlay": "Log in to play rated games online"
   },
   "queue": { "searching": "Searching for an opponent…", "waiting": "Waiting: {{time}}", "cancel": "Cancel Search" },
@@ -18,8 +18,26 @@
   },
   "friend": {
     "title": "Play with a Friend", "same": "Same Device", "sameHint": "Two players take turns on one board",
-    "online": "Online with a Friend", "onlineHint": "Invite a friend to play from their own device", "soon": "Coming soon",
+    "online": "Online with a Friend", "onlineHint": "Invite a friend to play from their own device",
     "whiteName": "White player's name", "blackName": "Black player's name", "player1": "Player 1", "player2": "Player 2"
+  },
+  "invite": {
+    "create": "Create Game",
+    "ready": "Your game is ready",
+    "send": "Send this link to your friend. The game starts as soon as they open it.",
+    "link": "Invite link",
+    "copy": "Copy Link",
+    "whatsapp": "Send via WhatsApp",
+    "message": "Let's play chess! Open the link:",
+    "waiting": "Waiting for your friend…",
+    "stay": "Come back to this page after sending the link. It works for 24 hours.",
+    "cancel": "Cancel Game",
+    "invited": "You're invited to a game of chess",
+    "loginFirst": "Log in or create an account, and we'll bring you back to this game.",
+    "from": "{{name}} invites you to play",
+    "hostAway": "Waiting for {{name}} to return to the game. It will start by itself.",
+    "unrated": "Friendly game, ratings don't change",
+    "gone": "This invitation is no longer valid. Ask your friend for a new link."
   },
   "game": {
     "you": "You", "moves": "Moves", "noMoves": "No moves yet", "newGame": "New Game", "flip": "Flip Board", "undo": "Undo",
@@ -64,6 +82,7 @@
     "engine": "The chess engine could not be loaded. Reload the page to try again.",
     "not_authenticated": "Please log in first.", "illegal_move": "That move is not legal.", "not_your_turn": "It's not your turn.", "game_over": "The game is already over.",
     "conflict": "The game has changed. Please try again.", "draw_too_soon": "You can't offer a draw yet. Try again in a few moves.", "no_draw_offer": "The draw offer is no longer available.",
+    "already_in_game": "You are already playing another game. Finish it first.",
     "not_found": "Game not found.", "clock_running": "There is still time on the clock.",
     "invalid_credentials": "Wrong email or password.", "email_not_confirmed": "Confirm your email first. Check your inbox.",
     "user_already_exists": "This email is already registered.", "email_exists": "This email is already registered.", "weak_password": "The password is too weak. Use a longer one.",

@@ -163,7 +163,7 @@ function OnlineGame({ id }: { id: string }) {
       canMove={(c) => active && c === me && c === turn && !pending}
       onMove={move}
       pgn={() => game.pgn ?? buildPgn(sans, { event: 'Online game', white: players.w.name, black: players.b.name, timeControl: game.time_control, outcome })}
-      onNewGame={() => navigate('/', { state: { queue: game.time_control } })}
+      onNewGame={() => navigate('/', { state: game.rated ? { queue: game.time_control } : { view: 'online' } })}
       onResign={() => void act('resign')}
       onOfferDraw={() => void act('offer_draw')}
       drawPending={!!me && game.draw_offer === me}
@@ -175,7 +175,7 @@ function OnlineGame({ id }: { id: string }) {
           <button className="btn small" onClick={() => void act('decline_draw')}>{t('game.decline')}</button>
         </div>
       )}
-      resultExtra={delta !== null && (
+      resultExtra={!game.rated ? <p className="center muted">{t('invite.unrated')}</p> : delta !== null && (
         <p className="center rating-change">
           {t('result.rating', { rating: Math.max(100, base + delta), delta: `${delta > 0 ? '+' : ''}${delta}` })}
         </p>

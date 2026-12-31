@@ -17,7 +17,7 @@ export interface Profile {
 }
 export interface GameRow {
   id: string; white_id: string | null; black_id: string | null;
-  time_control: string; increment_ms: number; white_ms: number; black_ms: number;
+  time_control: string; rated: boolean; increment_ms: number; white_ms: number; black_ms: number;
   moves: string[]; status: 'active' | 'finished';
   result: '1-0' | '0-1' | '1/2-1/2' | '*' | null; reason: string | null;
   draw_offer: 'w' | 'b' | null; white_rating: number; black_rating: number;
@@ -27,7 +27,7 @@ export interface GameRow {
 
 const KNOWN = [
   'not_authenticated', 'illegal_move', 'not_your_turn', 'game_over', 'conflict', 'draw_too_soon',
-  'no_draw_offer', 'not_found', 'clock_running',
+  'already_in_game', 'no_draw_offer', 'not_found', 'clock_running',
   'invalid_credentials', 'email_not_confirmed', 'user_already_exists', 'email_exists', 'weak_password',
   'email_address_invalid', 'validation_failed', 'over_email_send_rate_limit', 'over_request_rate_limit',
 ];

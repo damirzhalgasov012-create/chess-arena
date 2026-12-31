@@ -164,3 +164,4 @@ textarea { font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; resize: ver
   .page { margin: 8px; padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .eval-white { transition: none; } }
+.invite { gap: 14px; } .invite.center { align-items: center; } .invite progress { width: 100%; height: 6px; accent-color: var(--green); }

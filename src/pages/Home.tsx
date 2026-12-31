@@ -12,10 +12,10 @@ import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
 import { findTime, TIME_CONTROLS, type TimeChoice, type TimeKey } from '../lib/timeControls.ts';
 import { useAuth } from '../online/auth.tsx';
-import { configured, errorKey } from '../online/supabase.ts';
+import { configured, errorKey, supabase } from '../online/supabase.ts';
 import { useMatchmaking } from '../online/useMatchmaking.ts';
 
-type View = 'main' | 'computer' | 'friend' | 'same';
+type View = 'main' | 'computer' | 'friend' | 'same' | 'online';
 const ICONS = { bullet: '➤', blitz: '⚡', rapid: '⏱' };
 
 function TimeCards({ value, onChange, allowNone }: { value: TimeChoice; onChange: (v: TimeChoice) => void; allowNone?: boolean }) {
@@ -49,7 +49,7 @@ function TimeCards({ value, onChange, allowNone }: { value: TimeChoice; onChange
 
 export function Home() {
   const { t } = useTranslation();
-  const [view, setView] = useState<View>('main');
+  const [view, setView] = useState<View>((useLocation().state as { view?: View } | null)?.view ?? 'main');
   return (
     <main className="game home">
       <div className="board-col"><Board fen={START_FEN} orientation="w" /></div>
@@ -59,10 +59,11 @@ export function Home() {
         {view === 'friend' && (
           <Sub title={t('friend.title')} back={() => setView('main')}>
             <Option piece="wP" title={t('friend.same')} hint={t('friend.sameHint')} onClick={() => setView('same')} />
-            <Option piece="bN" title={t('friend.online')} hint={t('friend.onlineHint')} tag={t('friend.soon')} />
+            <Option piece="bN" title={t('friend.online')} hint={t('friend.onlineHint')} onClick={() => setView('online')} />
           </Sub>
         )}
         {view === 'same' && <Sub title={t('friend.same')} back={() => setView('friend')}><FriendSetup /></Sub>}
+        {view === 'online' && <Sub title={t('friend.online')} back={() => setView('friend')}><InviteSetup /></Sub>}
       </aside>
     </main>
   );
@@ -81,11 +82,11 @@ function Sub({ title, back, children }: { title: string; back: () => void; child
   );
 }
 
-function Option({ piece, title, hint, onClick, tag }: { piece: string; title: string; hint: string; onClick?: () => void; tag?: string }) {
+function Option({ piece, title, hint, onClick }: { piece: string; title: string; hint: string; onClick: () => void }) {
   return (
-    <button className="option" onClick={onClick} disabled={!onClick}>
+    <button className="option" onClick={onClick}>
       <span className="option-icon"><PieceIcon code={piece} /></span>
-      <span><b>{title}{tag && <em>{tag}</em>}</b><small>{hint}</small></span>
+      <span><b>{title}</b><small>{hint}</small></span>
     </button>
   );
 }
@@ -157,6 +158,49 @@ const formatWait = (since: number | null) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+function ColorCards({ value, onChange }: { value: Color | 'random'; onChange: (c: Color | 'random') => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h3>{t('computer.color')}</h3>
+      <div className="cards" role="group" aria-label={t('computer.color')}>
+        {([['w', 'white'], ['random', 'random'], ['b', 'black']] as const).map(([c, name]) => (
+          <button key={c} className={`card color ${value === c ? 'selected' : ''}`} aria-pressed={value === c} onClick={() => onChange(c)}>
+            <span className="color-icon">{c === 'random' ? '?' : <PieceIcon code={`${c}K`} />}</span>{t(`color.${name}`)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function InviteSetup() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { session } = useAuth();
+  const [time, setTime] = useState<TimeKey>('10+0');
+  const [choice, setChoice] = useState<Color | 'random'>('random');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    if (!configured) return toast(t('errors.not_configured'));
+    if (!session) return navigate('/auth');
+    setBusy(true);
+    const { data, error } = await supabase.rpc('create_invite', { p_time_control: time, p_color: choice });
+    if (!error) return navigate(`/invite/${data}`);
+    setBusy(false);
+    toast(t(errorKey(error)));
+  };
+  return (
+    <>
+      <TimeCards value={time} onChange={(v) => setTime(v as TimeKey)} />
+      <ColorCards value={choice} onChange={setChoice} />
+      <button className="btn primary big" disabled={busy} onClick={create}>{t('invite.create')}</button>
+      <p className="muted center small-text">{t(session ? 'invite.unrated' : 'errors.not_authenticated')}</p>
+    </>
+  );
+}
+
 function ComputerSetup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -179,14 +223,7 @@ function ComputerSetup() {
           </button>
         ))}
       </div>
-      <h3>{t('computer.color')}</h3>
-      <div className="cards" role="group" aria-label={t('computer.color')}>
-        {([['w', 'white'], ['random', 'random'], ['b', 'black']] as const).map(([c, name]) => (
-          <button key={c} className={`card color ${choice === c ? 'selected' : ''}`} aria-pressed={choice === c} onClick={() => setChoice(c)}>
-            <span className="color-icon">{c === 'random' ? '?' : <PieceIcon code={`${c}K`} />}</span>{t(`color.${name}`)}
-          </button>
-        ))}
-      </div>
+      <ColorCards value={choice} onChange={setChoice} />
       <TimeCards value={time} onChange={setTime} allowNone />
       <button className="btn primary big" onClick={start}>{t('common.start')}</button>
     </>
