@@ -33,7 +33,8 @@ test('the computer escapes from mate when it can', async () => {
   expect((await botToken(engine, s, { id: 'beginner', depth: 1 }, 100))!.move).toMatch(/^(NV:|LT)/);
 });
 
-test('positions sent to the engine never have more than 16 pieces a side', () => {
+test('positions sent to the engine never have impossible material', () => {
   const fen = 'rnbqkbnr/pppppppp/2q5/8/8/P3P3/1PPP1PPP/RNBQKBNR w KQkq - 1 3';
   expect(trimmed(fen)).toBe('rnbqkbnr/1ppppppp/2q5/8/8/P3P3/1PPP1PPP/RNBQKBNR w KQkq - 1 3');
+  expect(trimmed('rnbrkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 2')).toBe('rnbrkbnr/1ppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 2');
 });

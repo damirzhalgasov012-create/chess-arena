@@ -75,15 +75,20 @@ function ideas(s: StandState): Idea[] {
 }
 
 const points = (s: Score, me: Color) => ('mate' in s ? Math.sign(s.mate) * (100 - Math.min(50, Math.abs(s.mate))) : s.cp / 100) * (me === 'w' ? 1 : -1);
+function impossible(board: (string | null)[], c: Color): boolean {
+  const count = (kind: string) => board.filter((p) => p && colorOf(p) === c && p.toLowerCase() === kind).length;
+  const promoted = Math.max(0, count('q') - 1) + ['r', 'b', 'n'].reduce((n, k) => n + Math.max(0, count(k) - 2), 0);
+  return count('p') + promoted > 8;
+}
 /**
- * Stockfish crashes on more than 16 pieces a side, which copies make possible. Leaves out
- * the pawns that matter least (edge files first); null if that would expose the wrong king.
+ * Stockfish crashes on material no real game can have (over 16 pieces a side, or three
+ * rooks with all eight pawns), which copies make possible. Leaves out the pawns that matter least (edge files first); null if that would expose the wrong king.
  */
 export function trimmed(fen: string): string | null {
   const board = readBoard(fen);
   const waiting = other(turnOfFen(fen));
   for (const c of ['w', 'b'] as const) {
-    while (board.filter((p) => p && colorOf(p) === c).length > 16) {
+    while (impossible(board, c)) {
       const pawns = board.flatMap((p, i) => (p === (c === 'w' ? 'P' : 'p') ? [i] : []))
         .sort((x, y) => Math.abs(3.5 - (y % 8)) - Math.abs(3.5 - (x % 8)));
       const spare = pawns.find((i) => {

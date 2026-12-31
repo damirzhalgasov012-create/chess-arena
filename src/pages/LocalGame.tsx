@@ -67,6 +67,10 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
     if (stand) {
       const timer = setTimeout(() => {
         const thinking = Date.now();
+        if (engine.current?.broken) {
+          engine.current.dispose();
+          engine.current = new Engine(level.skill);
+        }
         botToken(engine.current!, stand, level, Math.max(60, Math.min(1500, left / 25))).then((r) => {
           if (!live) return;
           if (!r) return rescue ? dispatch({ type: 'end', outcome: mateOutcome(stand), now: Date.now() }) : undefined;
