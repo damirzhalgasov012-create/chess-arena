@@ -47,16 +47,19 @@ details { margin-top: 8px; font-size: 13px; } summary { color: var(--gold); curs
 .option { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); padding: 8px 12px; color: inherit; text-decoration: none; } .option:hover { border-color: var(--gold); } .option img, .option svg { width: 36px; height: 36px; flex: none; } .option img { background: #7C8BA1; border-radius: 6px; } .option svg { padding: 6px; color: var(--glow); } .option b { display: block; font-size: 15px; line-height: 1.25; } .option small { color: var(--dim); font-size: 12.500px; font-weight: 500; line-height: 1.25; display: block; }
 
 /* Battle */
-/* The stand's own place beside the board: a column on the left, or a strip above the board on narrow screens. */
-#arena { position: relative; } #row, #arena .bar { position: relative; z-index: 1; } #nook { --at: side; position: absolute; z-index: 0; pointer-events: none; right: calc(100% - 8px); top: 46px; width: var(--sw); height: var(--side); }
-#game { --sw: clamp(150px, 15vw, 210px); } #game.plain, #game.review { --sw: 0px; } #arena { justify-self: end; }
+/* A player with a stand gets a taller strip outside the board: the stand stands there, behind its king. --n counts such strips. */
+#arena { position: relative; } #arena .bar { position: relative; z-index: 0; } #row { position: relative; z-index: 2; }
+#game { --n: 0; --bar: 46px; --base: 98px; --fit: calc((100dvh - var(--base) - (2 - var(--n)) * var(--bar)) / (1 + .19 * var(--n))); --strip: calc(var(--side) * .19); --bars: calc((2 - var(--n)) * var(--bar) + var(--n) * var(--strip)); }
 #arena { width: calc(var(--side) + 30px); } #arena .bar { margin-left: 30px; } #row { display: flex; gap: 6px; }
 #eval { position: relative; width: 24px; flex: none; background: #141414; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } #eval i { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #FFFFFF; transition: height .5s ease; } #eval.flip i { bottom: auto; top: 0; } #eval::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--gold); } #eval span { position: absolute; left: 0; right: 0; z-index: 1; text-align: center; font: 800 10px/1 system-ui; } #eval .lo { bottom: 5px; } #eval .hi { top: 5px; } #eval .ink { color: #141414; } #eval .pale { color: #FFFFFF; }
-#game { --side: min(100dvh - 190px, 100vw - 470px - var(--sw), 860px); display: grid; grid-template-columns: calc(var(--side) + 30px + var(--sw)) 372px; gap: 18px; justify-content: center; padding: 12px 16px; overflow: clip; }
-.bar { display: flex; align-items: center; gap: 10px; height: 46px; } .bar .who { font-weight: 800; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .bar .who small { color: var(--gold); font-weight: 700; font-size: 12px; margin-left: 6px; }
+#game { --side: min(var(--fit), 100vw - 470px, 860px); display: grid; grid-template-columns: calc(var(--side) + 30px) 372px; gap: 18px; justify-content: center; padding: 12px 16px; overflow: clip; }
+.bar { display: flex; align-items: center; gap: 10px; height: var(--bar); } .bar .who { font-weight: 800; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .bar .who small { color: var(--gold); font-weight: 700; font-size: 12px; margin-left: 6px; }
 .lost { display: flex; flex: 1 1 0; min-width: 0; overflow: hidden; } .lost img { width: 20px; height: 20px; margin-right: -7px; flex: none; background: #7C8BA1; border-radius: 50%; }
 .mini { display: flex; gap: 4px; } .mini i { width: 20px; height: 20px; border-radius: 4px; font: 800 11px/19px system-ui; text-align: center; background: #3A3018; color: var(--glow); border: 1px solid var(--gold); } .mini i.wait { background: var(--raise); color: var(--dim); border-color: var(--line); }
 .clock { font: 800 20px/1 ui-monospace, Menlo, Consolas, monospace; padding: 7px 10px; background: var(--raise); border-radius: 5px; } .clock.on { background: var(--ink); color: var(--bg); } .clock.low { background: var(--red); color: #fff; }
+/* In a strip the name, powers and clock keep to the half of the board where the king is not. */
+.bar.strip { height: var(--strip); display: grid; grid-template: auto auto / auto auto 1fr; place-content: center stretch; gap: 5px 9px; } .strip .who { grid-area: 1 / 1 / 2 / 4; max-width: 47%; justify-self: start; } .strip .mini { grid-area: 2 / 1; } .strip .clock { grid-area: 2 / 2; } .strip .lost { grid-area: 2 / 3; justify-content: flex-end; padding-right: 7px; }
+.strip.swap { grid-template-columns: 1fr auto auto; } .strip.swap .who { justify-self: end; } .strip.swap .mini { grid-column: 2; } .strip.swap .clock { grid-column: 3; } .strip.swap .lost { grid-column: 1; justify-content: flex-start; }
 #board { position: relative; width: var(--side); height: var(--side); user-select: none; -webkit-user-select: none; touch-action: none; }
 #grid { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); width: 100%; height: 100%; border-radius: 4px; overflow: hidden; transition: filter .35s; }
 .sq { border: 0; border-radius: 0; padding: 0; background: var(--dark); min-width: 0; min-height: 0; } .sq.l { background: var(--light); } .sq:focus-visible { outline-offset: -3px; }
@@ -69,7 +72,7 @@ details { margin-top: 8px; font-size: 13px; } summary { color: var(--gold); curs
 .mk.doom { background: #E0486255; box-shadow: inset 0 0 0 2px var(--red); } .mk.weak { background: radial-gradient(circle, #7C5CDB 15%, #7C5CDB77 55%, transparent 76%); }
 .mk.aim { box-shadow: inset 0 0 0 calc(var(--side) / 190) var(--glow); background: #FACC1526; } #board.aiming .sq { cursor: not-allowed; } #board.aiming .sq.ok { cursor: crosshair; } .mk.zone { background: #E0486277 !important; box-shadow: inset 0 0 0 2px #FFD1D8 !important; }
 #board.frozen #grid { filter: saturate(1.15) brightness(.66) hue-rotate(6deg); } #board.frozen { box-shadow: 0 0 0 3px #9DB4D6, 0 0 40px #6F8FC455; }
-#stand { position: absolute; left: 0; top: 0; pointer-events: none; transition: translate .17s ease-out; } #stand > div, .sway { width: 100%; height: 100%; } .sway { position: relative; animation: sway 2.2s ease-in-out infinite; } #stand img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stand { position: absolute; z-index: 1; left: 0; top: 0; pointer-events: none; transition: translate .17s ease-out; } #stand > div, .sway { width: 100%; height: 100%; } .sway { position: relative; animation: sway 2.2s ease-in-out infinite; } #stand img { position: absolute; inset: 0; width: 100%; height: 100%; }
 #stand.in .ghost { animation: rise .25s ease-out both; } #stand.out .ghost { animation: fade .32s ease-in both; } #stand.flash img { animation: outline .45s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(9%) scale(.86); } to { opacity: .96; transform: none; } } @keyframes fade { from { opacity: .96; -webkit-mask-position: 0 0; mask-position: 0 0; } to { opacity: 0; transform: translateY(-5%) scale(1.03); filter: blur(5px); } } @keyframes outline { 0% { filter: brightness(1.9) drop-shadow(0 0 3px #FFF6D6) drop-shadow(0 0 14px #FACC15); } 100% { filter: none; } }
 #stand .ghost { transform-origin: 50% 100%; } #stand.rush img { animation: rush .09s linear infinite; } #stand.lunge img { animation: lunge .42s cubic-bezier(.2, .9, .3, 1); } #stand.throw img { animation: throw .24s ease-in-out infinite; }
@@ -80,7 +83,7 @@ details { margin-top: 8px; font-size: 13px; } summary { color: var(--gold); curs
 #wave { position: absolute; inset: 0; -webkit-backdrop-filter: invert(1) hue-rotate(170deg) saturate(1.6); backdrop-filter: invert(1) hue-rotate(170deg) saturate(1.6); pointer-events: none; }
 #fx { position: absolute; pointer-events: none; z-index: 3; }
 .over { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 12px; background: #0F111ACC; text-align: center; padding: 16px; } .over h3 { font-size: clamp(24px, 5vmin, 42px); font-weight: 900; font-style: italic; color: var(--glow); line-height: 1.1; } .over div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; } #promo button { width: calc(var(--side) / 6.500); aspect-ratio: 1; padding: 4px; background: #7C8BA1; } #promo img { width: 100%; }
-aside { display: flex; flex-direction: column; gap: 10px; height: calc(var(--side) + 92px); min-height: 0; }
+aside { display: flex; flex-direction: column; gap: 10px; height: calc(var(--side) + var(--bars)); min-height: 0; }
 #status { min-height: 46px; display: flex; align-items: center; font-weight: 700; padding: 0 12px; background: var(--panel); border-left: 3px solid var(--gold); border-radius: 4px; line-height: 1.25; font-size: 14px; } #status.bad { border-color: var(--red); }
 #powers { display: grid; gap: 6px; } .power { display: grid; grid-template-columns: 26px 46px 1fr auto; align-items: center; gap: 10px; padding: 5px 10px 5px 8px; text-align: left; height: 50px; position: relative; } .power kbd { font: 800 13px/24px system-ui; text-align: center; background: var(--bg); border-radius: 4px; color: var(--gold); } .power img { width: 46px; height: 38px; object-fit: contain; } .power b { font-size: 14px; line-height: 1.15; } .power b small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; } .power em { font: 800 13px/1 system-ui; color: var(--gold); } .power.on { border-color: var(--glow); background: #3A3018; box-shadow: inset 0 0 0 1px var(--glow); }
 .power:disabled { opacity: 1; background: #171C24; } .power:disabled img { filter: grayscale(1) brightness(.6); } .power:disabled b { color: var(--dim); } .power.big { border-color: #8A6A1E; }
@@ -98,11 +101,6 @@ aside { display: flex; flex-direction: column; gap: 10px; height: calc(var(--sid
 .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .acts button { padding: 9px 4px; font-size: 13px; }
 dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 22px; width: min(440px, 100% - 24px); } dialog::backdrop { background: #0009; } dialog form { display: grid; gap: 16px; } dialog .row { display: grid; grid-template-columns: 1fr 1.300fr; gap: 12px; align-items: center; } input[type=range], input[type=checkbox] { accent-color: var(--glow); width: 100%; } input[type=checkbox] { width: 20px; height: 20px; } dialog .seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 
-@media (max-width: 1179px) and (min-height: 501px) {
-  #game { --sw: 0px; } #game:not(.plain, .review) { --strip: 86px; --side: min(100dvh - 232px, 100vw - 470px); }
-  #game:not(.plain, .review) #bar-top { height: var(--strip); display: grid; grid-template: 1fr 1fr / 1fr auto; gap: 0 8px; align-items: center; } #bar-top > .who { grid-area: 1 / 1; max-width: 32%; } #bar-top > .mini { grid-area: 2 / 1; } #bar-top > .clock { grid-area: 1 / 2 / 3 / 3; } #game:not(.plain, .review) #bar-top > .lost { grid-area: 2 / 2; display: none; }
-  #nook { --at: top; right: auto; top: 0; left: calc(50% + 10px); translate: -50%; width: 124px; height: var(--strip); } #live { height: calc(var(--side) + 132px); }
-}
 @media (max-width: 900px) {
   #lobby { --show: min(100dvh - 72px, 46vw); grid-template-columns: var(--show) minmax(0, 1fr); gap: 10px; padding: 8px; }
   header { padding: 0 8px; gap: 6px; } header h1 { font-size: 13px; line-height: 1.15; } header h1 span { display: block; }
@@ -112,17 +110,17 @@ dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px 
 }
 @media (max-width: 900px) and (orientation: portrait) {
   #lobby { --show: calc(100vw - 22px); grid-template-columns: minmax(0, 1fr); padding: 11px; } #show { height: 50vw; } #show > * { margin-top: -19vw; } #show .go { font-size: 9vw; } .panel { max-height: none; }
-  #game.review, #game, #game:not(.plain, .review) { --side: min(100vw - 24px, 100dvh - 290px); grid-template-columns: 100%; padding: 0; gap: 4px; } #live { height: auto; } #arena { justify-self: center; width: calc(var(--side) + 20px); } #arena .bar { margin-left: 20px; padding: 0 4px; height: 42px; } #row { gap: 3px; } #eval { width: 17px; } #eval span { font-size: 8px; } #graph { margin-left: 20px; } #report { height: auto; } #turns { height: 200px; } aside { height: auto; padding: 0 8px 16px; gap: 8px; }
+  #game { --bar: 42px; --base: 206px; } #game.review, #game { --side: min(100vw - 24px, var(--fit)); grid-template-columns: 100%; padding: 0; gap: 4px; } #live { height: auto; } #arena { justify-self: center; width: calc(var(--side) + 20px); } #arena .bar { margin-left: 20px; padding: 0 4px; } .bar.strip { gap: 3px 5px; } .strip .mini { gap: 2px; } .strip .mini i { width: 15px; height: 18px; font-size: 10px; line-height: 17px; } .strip .clock { font-size: 15px; padding: 5px 4px; } #row { gap: 3px; } #eval { width: 17px; } #eval span { font-size: 8px; } #graph { margin-left: 20px; } #report { height: auto; } #turns { height: 200px; } aside { height: auto; padding: 0 8px 16px; gap: 8px; }
   .list { flex: none; height: 130px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   header { height: 40px; } header button, select { padding: 4px 9px; }
-  #game { --sw: 112px; } #nook { top: 32px; }
-  #game, #game.review { --side: calc(100dvh - 104px); grid-template-columns: calc(var(--side) + 30px + var(--sw)) minmax(0, 1fr); padding: 0 10px; gap: 12px; } .bar { height: 32px; gap: 6px; } .clock { font-size: 16px; padding: 5px 7px; } #live { height: calc(var(--side) + 64px); gap: 6px; } #report { height: auto; } #turns { height: 160px; flex: none; } #status { min-height: 38px; } #flow { height: 40px; } #flow button { padding: 4px 12px; } .list { min-height: 44px; padding: 5px 10px; } .acts button { padding: 6px 4px; }
+  #game { --bar: 32px; --base: 40px; }
+  #game, #game.review { --side: var(--fit); grid-template-columns: calc(var(--side) + 30px) minmax(0, 1fr); padding: 0 10px; gap: 12px; } .bar { gap: 6px; } .bar.strip { gap: 1px 5px; } .strip .who { font-size: 12px; } .strip .mini { gap: 2px; } .strip .mini i { width: 12px; height: 16px; font-size: 9px; line-height: 15px; } .strip .clock { font-size: 13px !important; padding: 3px !important; } .clock { font-size: 16px; padding: 5px 7px; } #live { height: calc(var(--side) + var(--bars)); gap: 6px; } #report { height: auto; } #turns { height: 160px; flex: none; } #status { min-height: 38px; } #flow { height: 40px; } #flow button { padding: 4px 12px; } .list { min-height: 44px; padding: 5px 10px; } .acts button { padding: 6px 4px; }
 }
 @media (prefers-reduced-motion: reduce) { #men img, #grid, #eval i, #stand { transition: none; } .cog, .aura, .sway, #stand u { animation: none !important; } }
 /* Low laptop screens: the lists give way so the buttons stay in view. */
-@media (min-width: 901px) and (min-height: 501px) and (max-height: 720px) { #live { gap: 7px; } #live .list { min-height: 36px; padding-top: 6px; padding-bottom: 6px; } }
+@media (min-width: 901px) and (min-height: 501px) and (max-height: 720px) { .strip .mini { gap: 3px; } .strip .mini i { width: 16px; height: 18px; font-size: 10px; line-height: 17px; } .strip .clock { font-size: 17px; padding: 5px 7px; } #live { gap: 7px; } #live .list { min-height: 36px; padding-top: 6px; padding-bottom: 6px; } }
 </style>
 </head>
 <body>
@@ -166,7 +164,7 @@ dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px 
 
 <main id="game" hidden>
   <section id="arena">
-    <div id="nook"><div id="stand" hidden><div class="ghost"><div class="sway"><i class="cog a"></i><i class="cog b"></i><i class="cog c"></i><u></u><u></u><u></u><u></u><img data-ghost alt=""></div></div></div></div>
+    <div id="stand" hidden><div class="ghost"><div class="sway"><i class="cog a"></i><i class="cog b"></i><i class="cog c"></i><u></u><u></u><u></u><u></u><img data-ghost alt=""></div></div></div>
     <div class="bar" id="bar-top"></div>
     <div id="row"><div id="eval" role="meter" aria-valuemin="0" aria-valuemax="100"><i></i><span></span></div>
     <div id="board"><div id="grid"></div><div id="marks"></div><div id="men"></div><div id="wave" hidden></div><canvas id="fx"></canvas><div class="over" id="promo" hidden></div><div class="over" id="end" hidden></div></div></div>
@@ -1244,6 +1242,7 @@ function build() {
 }
 const spot = (s) => (flipped ? [7 - Core.file(s), Core.rank(s)] : [Core.file(s), 7 - Core.rank(s)]);
 function layout() {
+  if (G) strips();
   const order = [...cells].sort((a, b) => { const [x, y] = spot(+a.dataset.sq), [u, v] = spot(+b.dataset.sq); return y - v || x - u; });
   order.forEach((el, i) => {
     const s = +el.dataset.sq, x = i % 8, y = i >> 3; el.innerHTML = '';
@@ -1271,7 +1270,7 @@ function place(ev) {
 }
 const stopped = (on) => { $('board').classList.toggle('frozen', on); if (!on) for (const el of dots) el.classList.remove('doom'); };
 /**
- * The stand: one picture beside the board. It is there while an ability is being aimed or
+ * The stand: one picture behind its king, outside the board. It is there while an ability is being aimed or
  * performed and for as long as time is stopped; otherwise it is gone.
  */
 let ghostTimer = 0;
@@ -1280,15 +1279,16 @@ function ghost(hit) {
   if (!c) {
     if (!G || R || opts.anim === 'off') { clearTimeout(ghostTimer); el.hidden = true; el.className = ''; el.dataset.on = ''; return; }
     if (!el.dataset.on) return;
-    const at = el.getBoundingClientRect(), base = $('board').getBoundingClientRect(), u = base.width / 8; el.dataset.on = ''; el.className = 'out' + (opts.anim === 'calm' ? ' calm' : '');
-    if (opts.anim !== 'calm') Fx.wisps(Math.max(-1, (at.left + at.width / 2 - base.left) / u), Math.max(-0.8, Math.min((at.top + at.height * 0.7 - base.top) / u, at.left > base.left ? -0.3 : 9)));
+    const at = el.getBoundingClientRect(), base = $('board').getBoundingClientRect(); el.dataset.on = ''; el.className = 'out' + (opts.anim === 'calm' ? ' calm' : '');
+    if (opts.anim !== 'calm') Fx.wisps((at.left + at.width / 2 - base.left) / (base.width / 8), at.top < base.top ? -0.5 : 8.6);
     clearTimeout(ghostTimer); ghostTimer = setTimeout(() => { el.hidden = true; }, 320); return;
   }
-  // It stands beside the board, never on it, level with its king. Everything is measured on the screen.
-  const nook = $('nook'), box = nook.getBoundingClientRect(), king = cells[Core.kingAt(G.S.b, c)].getBoundingClientRect(); if (!king.width || !box.width) return;
-  const w = box.width, h = (w * 773) / 600, top = getComputedStyle(nook).getPropertyValue('--at').trim() === 'top';
-  const y = top ? 0 : Math.max(0, Math.min(box.height - h, king.top + king.height / 2 - box.top - h * 0.6));
-  Object.assign(el.style, { width: w + 'px', height: h + 'px', translate: `0 ${y}px` });
+  // It stands behind its king, just outside the board: below the near edge, or looking over the far one.
+  const king = cells[Core.kingAt(G.S.b, c)].getBoundingClientRect(), base = $('board').getBoundingClientRect(), home = $('arena').getBoundingClientRect(); if (!king.width) return;
+  const far = (c > 0) === flipped, strip = $(far ? 'bar-top' : 'bar-low').offsetHeight, h = strip * (far ? 1.2 : 1), w = (h * 600) / 773;
+  const x = king.left + king.width / 2 - w / 2 - home.left, y = far ? base.top - strip - home.top : base.bottom - home.top + 1;
+  el.style.transition = el.dataset.on === String(c) ? '' : 'none'; // it glides after its king, but appears right in place
+  Object.assign(el.style, { width: w + 'px', height: h + 'px', translate: `${x}px ${y}px` });
   if (el.dataset.on !== String(c)) { clearTimeout(ghostTimer); el.hidden = false; el.dataset.on = c; el.className = 'in flash' + (opts.anim === 'calm' ? ' calm' : ''); }
   else if (hit) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
@@ -1409,7 +1409,13 @@ function bars() {
     const mini = st ? `<span class="mini">${ORDER.map((a, i) => { const n = G.S.cd[c][a]; return `<i class="${n ? 'wait' : ''}" title="${t(a)}${n ? '. ' + t('sCd', { n }) : ''}">${i + 1}</i>`; }).join('')}</span>` : '';
     $(id).innerHTML = `<span class="who">${who}${st ? `<small>${Core.STANDS[st].name}</small>` : ''}</span><span class="lost">${(R ? G.starts[R.i] : G).lost[-c].map(Math.abs).sort((a, b) => b - a).map((p) => esc(url[-c * p])).join('')}</span>${mini}${G.ms && !R ? `<span id="clock${c}"></span>` : ''}`;
   }
-  clocks();
+  strips(); clocks();
+}
+/** Room for the stands: which bars are strips, and on which side their king leaves space for the text. */
+function strips() {
+  const has = (c) => !!G.S.st[c] && !R;
+  $('game').style.setProperty('--n', has(1) + has(-1));
+  for (const [id, c] of [['bar-top', flipped ? 1 : -1], ['bar-low', flipped ? -1 : 1]]) { const l = $(id).classList; l.toggle('strip', has(c)); l.toggle('swap', has(c) && spot(Core.kingAt(G.S.b, c))[0] < 4); }
 }
 function status() {
   const { S, over } = G, el = $('status'); let s, bad = false;
@@ -1461,7 +1467,7 @@ function marks() {
   });
 }
 function draw() {
-  ghost(); bars(); if (R) { marks(); drawEval(); return; }
+  bars(); ghost(); if (R) { marks(); drawEval(); return; }
   status(); powers(); flow(); lists(); marks(); drawEval();
   $('undo').disabled = !G.acts.length || (busy && human(G.S.t)) || (G.cfg.foe === 'bot' && G.acts.length < (G.me > 0 ? 1 : 2)); $('resign').disabled = !!G.over;
 }
