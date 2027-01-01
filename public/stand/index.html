@@ -47,9 +47,12 @@ details { margin-top: 8px; font-size: 13px; } summary { color: var(--gold); curs
 .option { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); padding: 8px 12px; color: inherit; text-decoration: none; } .option:hover { border-color: var(--gold); } .option img, .option svg { width: 36px; height: 36px; flex: none; } .option img { background: #7C8BA1; border-radius: 6px; } .option svg { padding: 6px; color: var(--glow); } .option b { display: block; font-size: 15px; line-height: 1.25; } .option small { color: var(--dim); font-size: 12.500px; font-weight: 500; line-height: 1.25; display: block; }
 
 /* Battle */
+/* The stand's own place beside the board: a column on the left, or a strip above the board on narrow screens. */
+#arena { position: relative; } #row, #arena .bar { position: relative; z-index: 1; } #nook { --at: side; position: absolute; z-index: 0; pointer-events: none; right: calc(100% - 8px); top: 46px; width: var(--sw); height: var(--side); }
+#game { --sw: clamp(150px, 15vw, 210px); } #game.plain, #game.review { --sw: 0px; } #arena { justify-self: end; }
 #arena { width: calc(var(--side) + 30px); } #arena .bar { margin-left: 30px; } #row { display: flex; gap: 6px; }
 #eval { position: relative; width: 24px; flex: none; background: #141414; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } #eval i { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #FFFFFF; transition: height .5s ease; } #eval.flip i { bottom: auto; top: 0; } #eval::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--gold); } #eval span { position: absolute; left: 0; right: 0; z-index: 1; text-align: center; font: 800 10px/1 system-ui; } #eval .lo { bottom: 5px; } #eval .hi { top: 5px; } #eval .ink { color: #141414; } #eval .pale { color: #FFFFFF; }
-#game { --side: min(100dvh - 190px, 100vw - 470px, 860px); display: grid; grid-template-columns: calc(var(--side) + 30px) 372px; gap: 18px; justify-content: center; padding: 12px 16px; overflow: clip; }
+#game { --side: min(100dvh - 190px, 100vw - 470px - var(--sw), 860px); display: grid; grid-template-columns: calc(var(--side) + 30px + var(--sw)) 372px; gap: 18px; justify-content: center; padding: 12px 16px; overflow: clip; }
 .bar { display: flex; align-items: center; gap: 10px; height: 46px; } .bar .who { font-weight: 800; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .bar .who small { color: var(--gold); font-weight: 700; font-size: 12px; margin-left: 6px; }
 .lost { display: flex; flex: 1 1 0; min-width: 0; overflow: hidden; } .lost img { width: 20px; height: 20px; margin-right: -7px; flex: none; background: #7C8BA1; border-radius: 50%; }
 .mini { display: flex; gap: 4px; } .mini i { width: 20px; height: 20px; border-radius: 4px; font: 800 11px/19px system-ui; text-align: center; background: #3A3018; color: var(--glow); border: 1px solid var(--gold); } .mini i.wait { background: var(--raise); color: var(--dim); border-color: var(--line); }
@@ -95,6 +98,11 @@ aside { display: flex; flex-direction: column; gap: 10px; height: calc(var(--sid
 .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .acts button { padding: 9px 4px; font-size: 13px; }
 dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 22px; width: min(440px, 100% - 24px); } dialog::backdrop { background: #0009; } dialog form { display: grid; gap: 16px; } dialog .row { display: grid; grid-template-columns: 1fr 1.300fr; gap: 12px; align-items: center; } input[type=range], input[type=checkbox] { accent-color: var(--glow); width: 100%; } input[type=checkbox] { width: 20px; height: 20px; } dialog .seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 
+@media (max-width: 1179px) and (min-height: 501px) {
+  #game { --sw: 0px; } #game:not(.plain, .review) { --strip: 86px; --side: min(100dvh - 232px, 100vw - 470px); }
+  #game:not(.plain, .review) #bar-top { height: var(--strip); display: grid; grid-template: 1fr 1fr / 1fr auto; gap: 0 8px; align-items: center; } #bar-top > .who { grid-area: 1 / 1; max-width: 32%; } #bar-top > .mini { grid-area: 2 / 1; } #bar-top > .clock { grid-area: 1 / 2 / 3 / 3; } #game:not(.plain, .review) #bar-top > .lost { grid-area: 2 / 2; display: none; }
+  #nook { --at: top; right: auto; top: 0; left: calc(50% + 10px); translate: -50%; width: 124px; height: var(--strip); } #live { height: calc(var(--side) + 132px); }
+}
 @media (max-width: 900px) {
   #lobby { --show: min(100dvh - 72px, 46vw); grid-template-columns: var(--show) minmax(0, 1fr); gap: 10px; padding: 8px; }
   header { padding: 0 8px; gap: 6px; } header h1 { font-size: 13px; line-height: 1.15; } header h1 span { display: block; }
@@ -104,14 +112,17 @@ dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px 
 }
 @media (max-width: 900px) and (orientation: portrait) {
   #lobby { --show: calc(100vw - 22px); grid-template-columns: minmax(0, 1fr); padding: 11px; } #show { height: 50vw; } #show > * { margin-top: -19vw; } #show .go { font-size: 9vw; } .panel { max-height: none; }
-  #game.review, #game { --side: min(100vw - 24px, 100dvh - 290px); grid-template-columns: 100%; padding: 0; gap: 4px; } #arena { justify-self: center; width: calc(var(--side) + 20px); } #arena .bar { margin-left: 20px; padding: 0 4px; height: 42px; } #row { gap: 3px; } #eval { width: 17px; } #eval span { font-size: 8px; } #graph { margin-left: 20px; } #report { height: auto; } #turns { height: 200px; } aside { height: auto; padding: 0 8px 16px; gap: 8px; }
+  #game.review, #game, #game:not(.plain, .review) { --side: min(100vw - 24px, 100dvh - 290px); grid-template-columns: 100%; padding: 0; gap: 4px; } #live { height: auto; } #arena { justify-self: center; width: calc(var(--side) + 20px); } #arena .bar { margin-left: 20px; padding: 0 4px; height: 42px; } #row { gap: 3px; } #eval { width: 17px; } #eval span { font-size: 8px; } #graph { margin-left: 20px; } #report { height: auto; } #turns { height: 200px; } aside { height: auto; padding: 0 8px 16px; gap: 8px; }
   .list { flex: none; height: 130px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   header { height: 40px; } header button, select { padding: 4px 9px; }
-  #game, #game.review { --side: calc(100dvh - 104px); grid-template-columns: calc(var(--side) + 30px) minmax(0, 1fr); padding: 0 10px; gap: 12px; } .bar { height: 32px; gap: 6px; } .clock { font-size: 16px; padding: 5px 7px; } #live { height: calc(var(--side) + 64px); gap: 6px; } #report { height: auto; } #turns { height: 160px; flex: none; } #status { min-height: 38px; } #flow { height: 40px; } #flow button { padding: 4px 12px; } .list { min-height: 44px; padding: 5px 10px; } .acts button { padding: 6px 4px; }
+  #game { --sw: 112px; } #nook { top: 32px; }
+  #game, #game.review { --side: calc(100dvh - 104px); grid-template-columns: calc(var(--side) + 30px + var(--sw)) minmax(0, 1fr); padding: 0 10px; gap: 12px; } .bar { height: 32px; gap: 6px; } .clock { font-size: 16px; padding: 5px 7px; } #live { height: calc(var(--side) + 64px); gap: 6px; } #report { height: auto; } #turns { height: 160px; flex: none; } #status { min-height: 38px; } #flow { height: 40px; } #flow button { padding: 4px 12px; } .list { min-height: 44px; padding: 5px 10px; } .acts button { padding: 6px 4px; }
 }
 @media (prefers-reduced-motion: reduce) { #men img, #grid, #eval i, #stand { transition: none; } .cog, .aura, .sway, #stand u { animation: none !important; } }
+/* Low laptop screens: the lists give way so the buttons stay in view. */
+@media (min-width: 901px) and (min-height: 501px) and (max-height: 720px) { #live { gap: 7px; } #live .list { min-height: 36px; padding-top: 6px; padding-bottom: 6px; } }
 </style>
 </head>
 <body>
@@ -155,9 +166,10 @@ dialog { margin: auto; background: var(--panel); color: var(--ink); border: 1px 
 
 <main id="game" hidden>
   <section id="arena">
+    <div id="nook"><div id="stand" hidden><div class="ghost"><div class="sway"><i class="cog a"></i><i class="cog b"></i><i class="cog c"></i><u></u><u></u><u></u><u></u><img data-ghost alt=""></div></div></div></div>
     <div class="bar" id="bar-top"></div>
     <div id="row"><div id="eval" role="meter" aria-valuemin="0" aria-valuemax="100"><i></i><span></span></div>
-    <div id="board"><div id="grid"></div><div id="stand" hidden><div class="ghost"><div class="sway"><i class="cog a"></i><i class="cog b"></i><i class="cog c"></i><u></u><u></u><u></u><u></u><img data-ghost alt=""></div></div></div><div id="marks"></div><div id="men"></div><div id="wave" hidden></div><canvas id="fx"></canvas><div class="over" id="promo" hidden></div><div class="over" id="end" hidden></div></div></div>
+    <div id="board"><div id="grid"></div><div id="marks"></div><div id="men"></div><div id="wave" hidden></div><canvas id="fx"></canvas><div class="over" id="promo" hidden></div><div class="over" id="end" hidden></div></div></div>
     <div class="bar" id="bar-low"></div>
     <div id="graph" role="img" hidden></div>
   </section>
@@ -769,6 +781,7 @@ const Fx = (() => {
   const MARGIN = 1.5; // squares of room around the board
   const TAU = Math.PI * 2, WIDE = { fist: 1.7, knife: 1, roller: 3.5 };
   let cv, g, board, wave, cell = 60, dpr = 1, spots = [], raf = 0, last = 0;
+  let live = false; // time flows again and the beaten roller is about to blow up
   let scene = null, frozen = [], bits = [], hold = 0, quake = null, mode = 'full', slow = 0;
   const pics = {}, src = {};
   const clamp = (x) => Math.max(0, Math.min(1, x)), mix = (a, b, k) => a + (b - a) * k;
@@ -873,7 +886,7 @@ const Fx = (() => {
 
   // ---- Parts shared by the scenes
   const FISTS = 30, KNIVES = 15;
-  /** The gold flash as the stand arrives; its figure is a layer of the page, behind the pieces. */
+  /** The gold flash as the stand arrives; its figure is a layer of the page, beside the board. */
   function stand(t, k) { for (const [d, c] of [[0, '#FACC15'], [70, '#FFF6D6']]) { const q = part(t, d, d + 460); ring(k.x, k.y, 0.45 + q * 1.5, 0.09 * (1 - q), c, t > d ? 1 - q : 0); } }
   function oneFist(t, land, x, y, a, size, far, i) {
     const k = (t - land + 130) / 130; if (k <= 0 || k > 1.9) return;
@@ -912,7 +925,7 @@ const Fx = (() => {
       if (f.a === 'knives') for (let i = 0; i < KNIVES; i++) { const { a, r } = perch(c, i); facing('knife', ...tilted(c.x, c.y, r + drift, a), 0.95, a + Math.PI); }
       if (f.a === 'muda') { cracks(c.x, c.y, 0.62, 1, f.sq); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; facing('fist', ...tilted(c.x, c.y, 0.72 + drift, a), 0.55, a + Math.PI, 0.8); } }
       if (f.a === 'donut') { ring(c.x, c.y, 0.47, 0.05, '#E0162B', 0.8); cracks(c.x, c.y, 0.6, 1, f.sq, '#FF4D5E'); wound(c.x, c.y); }
-      if (f.a === 'roller') { cracks(c.x, c.y, 1.9, 1, f.sq); truck(c.x, c.y - 0.1 + drift, { alpha: 0.72 }); }
+      if (f.a === 'roller') { cracks(c.x, c.y, 1.9, 1, f.sq); truck(c.x + (live ? Math.sin(now * 0.09) * 0.06 : 0), c.y - 0.1 + drift, { alpha: live ? 1 : 0.72, squash: 0.78 }); }
     }
   }
 
@@ -983,12 +996,12 @@ const Fx = (() => {
         } };
     },
     roller({ king, sq, held, t: side }, B) {
-      const k = P(king), c = P(sq), zone = B.victims(sq), fall = 480, hit = held ? 980 : 1040, from = hit + 190, gap = 36, n = held ? 0 : 26, end = from + n * gap, boom = end + 170, back = held ? hit + 380 : boom + 260;
+      const k = P(king), c = P(sq), zone = B.victims(sq), fall = 480, hit = held ? 980 : 1040, from = hit + 190, gap = 36, n = 26, end = from + n * gap, boom = end + 170, back = held ? end + 260 : boom + 260;
       const c0 = { x: Math.max(1.4, Math.min(6.6, c.x)), y: c.y }, lineY = c.y > 4 ? 1.2 : 6.9;
       return { len: back + 400,
         cues: [[0, () => Sound.play('summon')], [140, () => { B.hide(king); Sound.play('whoosh'); smoke(8, k.x, k.y + 0.3, { v: 2 }); }], [fall, () => Sound.play('fall')],
           [hit, () => { Sound.play('crash'); shake(1.5, 560); freeze(130); smoke(34, c.x, c.y + 0.8, { area: 2.4, v: 5 }); sparks(30, c.x, c.y + 0.5, { v: 10, area: 1.6 }); shards(20, c.x, c.y + 0.6, -1, { colors: ['#64748B', '#CBD3DF', '#3A4352'], a: -Math.PI / 2, spread: 2.6, v: 8 }); if (!held) zone.forEach((v) => B.hide(v.sq)); }],
-          [hit - 60, () => B.pose('lunge')], ...(held ? [] : [[from, () => B.pose('rush')], [end, () => B.pose('')]]),
+          [hit - 60, () => B.pose('lunge')], [from, () => B.pose('rush')], [end, () => B.pose('')],
           ...blows(from, gap, n, (i) => { shake(0.35, 90); if (i % 3 === 0) sparks(5, c.x + (rnd(i) - 0.5) * 2.4, c.y - 0.6, { a: -Math.PI / 2, spread: 2 }); }),
           ...(held ? [] : [[boom, () => blast(c, zone)]]), [back + 260, () => { B.show(king); Sound.play('move'); smoke(5, k.x, k.y + 0.35, { v: 1.5, size: 0.25 }); }]],
         draw(t) {
@@ -998,10 +1011,10 @@ const Fx = (() => {
           if (t >= back && t < back + 260) pic(me, k.x, k.y - 9.5 * (1 - down), 1);
           const drop = ease.inCubic(part(t, fall, hit)); cracks(c.x, c.y, 2, part(t, hit, hit + 90) * (held ? 1 : 1 - part(t, boom + 200, boom + 500)), sq);
           if (t > fall && t < hit) { g.save(); g.globalAlpha = 0.4 * drop; g.fillStyle = '#000'; g.beginPath(); g.ellipse(c.x, c.y + 1.1, 1.8 * drop, 0.45 * drop, 0, 0, TAU); g.fill(); g.restore(); for (let i = 0; i < 7; i++) { const x = c.x - 1.5 + i * 0.5; streak(x, c.y - 13 * (1 - drop) - 5, x, c.y - 11 * (1 - drop) - 1.4, 0.06, 'rgba(255,246,214,.8)', 0.7); } }
-          const flat = t < hit ? 1 : 1 - Math.sin(part(t, hit, hit + 260) * Math.PI) * 0.16, jolt = n && t > from && t < end ? Math.sin(t) * 0.05 : 0;
-          if (t > fall && t < boom) truck(c.x + jolt, c.y - 0.1 - 11 * (1 - drop), { a: mix(-0.3, -0.05, drop), squash: flat - (n ? part(t, from, end) * 0.22 : 0), alpha: held ? 1 - part(t, hit + 250, hit + 600) * 0.28 : 1 });
+          const flat = t < hit ? 1 : 1 - Math.sin(part(t, hit, hit + 260) * Math.PI) * 0.16, jolt = t > from && t < end ? Math.sin(t) * 0.05 : 0;
+          if (t > fall && (held || t < boom)) truck(c.x + jolt, c.y - 0.1 - 11 * (1 - drop), { a: mix(-0.3, -0.05, drop), squash: flat - part(t, from, end) * 0.22, alpha: held ? 1 - part(t, end, back) * 0.28 : 1 });
           const f = part(t, hit, hit + 430); if (f > 0) { burst(c.x, c.y + 0.5, 1.6 + f * 1.6, 1 - f, '#FF8A1F', 2, 14); burst(c.x, c.y + 0.5, 1 + f * 1.3, 1 - f, '#FFE66B', 5, 12); }
-          if (n) rain(t, { from, gap, n, x: c.x, y: c.y - 0.75, a: Math.PI / 2, wide: 2.8, size: 1.05, far: 2.1 });
+          rain(t, { from, gap, n, x: c.x, y: c.y - 0.75, a: Math.PI / 2, wide: 2.8, size: 1.05, far: 2.1 });
           if (!held) fireball(t, boom, c);
           for (const [s, x, y, at, tilt] of [['ドグッ', c0.x - 1.5, c.y - 1.5, 0, -0.22], ['ドドド', c0.x + 1.6, c.y + 1.4, 130, 0.16]]) { const q = part(t, hit + at, hit + at + 900); if (q > 0) words(s, clampX(x), clampY(y), 0.95 * ease.outBack(clamp(q * 6)), { alpha: 3 - q * 3, tilt, fill: '#FFFFFF', edge: '#E8418F', halo: '#14161E' }); }
           words('ROAD ROLLER DA!', 4, lineY, 0.95, { alpha: part(t, fall - 60, fall + 60) * (1 - part(t, back - 150, back + 50)), tilt: -0.05, halo: '#FFF6D6' });
@@ -1012,10 +1025,10 @@ const Fx = (() => {
       const k = P(king), HIT = 760, any = queue.length > 0, of = (a) => queue.filter((q) => q.a === a);
       const flying = gone.filter((h) => h.a === 'donut');
       return { len: any ? 1750 : 800,
-        cues: [[0, () => Sound.play('resume')], ...(any ? [[320, () => B.pose('rush')], [HIT, () => B.pose('lunge')]] : []), [any ? 420 : 300, () => B.stopped(false)], ...(of('muda').length || of('roller').length ? blows(330, 27, 15, () => shake(0.3, 80)) : []),
+        cues: [[0, () => Sound.play('resume')], ...(any ? [[320, () => B.pose(of('muda').length ? 'rush' : '')], [HIT, () => B.pose('lunge')]] : []), [any ? 420 : 300, () => B.stopped(false)], [330, () => { live = true; }], ...(of('muda').length ? blows(330, 27, 15, () => shake(0.3, 80)) : []),
           [HIT - 110, () => { frozen = frozen.filter((f) => f.a !== 'knives'); }],
           ...(any ? [[HIT, () => {
-            frozen = []; shake(1.6, 620); freeze(110); Sound.play(of('roller').length ? 'blast' : 'heavy');
+            frozen = []; live = false; shake(1.6, 620); freeze(110); Sound.play(of('roller').length ? 'blast' : 'heavy');
             if (of('knives').length) [0, 1, 2, 3].forEach((i) => Sound.play('stab', i * 3));
             for (const q of of('roller')) { const c = P(q.sq); smoke(26, c.x, c.y, { area: 2, v: 5 }); sparks(40, c.x, c.y, { v: 12 }); }
             for (const h of gone) { B.hide(h.sq); const c = P(h.sq), f = P(h.king), a = Math.atan2(c.y - f.y, c.x - f.x); if (h.a === 'donut') blood(34, c.x, c.y, a); else shards(h.a === 'roller' ? 9 : 22, c.x, c.y, h.p); }
@@ -1027,7 +1040,7 @@ const Fx = (() => {
             const c = P(q.sq), f = P(q.king), a = Math.atan2(c.y - f.y, c.x - f.x);
             if (q.a === 'knives') for (let i = 0; i < KNIVES; i++) { const e = perch(c, i), m = ease.inCubic(part(t, HIT - 110, HIT)); if (t > HIT - 110) facing('knife', ...tilted(c.x, c.y, mix(e.r, 0.34, m), e.a), 0.95, e.a + Math.PI, 1 - part(t, HIT + 70, HIT + 240)); }
             if (q.a === 'muda') rain(t, { from: 330, gap: 27, n: 16, x: c.x, y: c.y, a, wide: 1.1 });
-            if (q.a === 'roller') { if (t < HIT) rain(t, { from: 330, gap: 27, n: 16, x: c.x, y: c.y - 0.75, a: Math.PI / 2, wide: 2.8, far: 2.1 }); fireball(t, HIT, c); }
+            if (q.a === 'roller') { fireball(t, HIT, c); }
             else { const b = part(t, HIT, HIT + 360); if (b > 0) { burst(c.x, c.y, 0.5 + b * 1.2, 1 - b, q.a === 'donut' ? '#E0162B' : '#FFF6D6', q.sq); ring(c.x, c.y, b * 2, 0.14 * (1 - b), '#FACC15', 1 - b); } }
           }
           for (const h of flying) { const c = P(h.sq), f = P(h.king); fling(t, HIT, c, Math.atan2(c.y - f.y, c.x - f.x), h.p); }
@@ -1069,7 +1082,7 @@ const Fx = (() => {
     init, measure, play, freeze: (list) => { frozen = list; wakeUp(); },
     /** The stand's smoke scatters as it leaves. */
     wisps(x, y) { spray(22, x, y, { kind: 'smoke', colors: ['#F7DF8B', '#7FE3C4', '#C7A6EE'], a: -Math.PI / 2, spread: 2.4, v: 1.8, size: 0.2, life: 0.7, area: 1.3, drag: 1.5 }); wakeUp(); },
-    clear() { scene = null; bits = []; quake = null; hold = 0; frozen = []; if (board) board.style.transform = ''; if (wave) setWave({ x: 0, y: 0 }, 0); wakeUp(); },
+    clear() { scene = null; live = false; bits = []; quake = null; hold = 0; frozen = []; if (board) board.style.transform = ''; if (wave) setWave({ x: 0, y: 0 }, 0); wakeUp(); },
     set mode(m) { mode = m; }, get mode() { return mode; },
     /** For tests: what is on the canvas right now. */
     get info() { return { scene: !!scene, t: scene?.t, frozen: frozen.length, spots, cell, slow }; },
@@ -1093,7 +1106,7 @@ const TEXT = {
     turnYou: 'Твой ход', turnBot: 'Бот думает…', turnW: 'Ход белых', turnB: 'Ход чёрных', checkTurn: '{t}. Шах!', onlyPower: 'Ходов нет, но короля спасёт способность!', aim: 'Выбери цель. Esc — отмена', aimRoller: 'Выбери центр зоны 3×3. Esc — отмена', again: 'Нажми ещё раз, чтобы ударить',
     stopped: 'Время остановлено: води короля и готовь атаки', stoppedBot: 'Бот остановил время', release: 'Запустить время', tipOn: 'После применения способность ждёт 2 твоих хода.', tipOff: 'Кулдаун выключен.', tipNone: 'У этой стороны нет станда.',
     sNoTarget: 'Нет цели', sUsed: 'Уже применена', sCd: 'Ждать ходов: {n}', noTarget: 'Для этой способности сейчас нет цели', badMove: 'Этот ход оставит короля под ударом', kingOnly: 'В остановленном времени ходит только король',
-    eStop: 'Время остановлено!', eNothing: 'Время снова идёт, ход не потрачен', eGo: 'Время снова идёт', eGoHit: 'Время пошло: все атаки ударили разом', hMuda: '30 ударов ждут конца таймстопа', hKnives: '15 ножей ждут конца таймстопа', hDonut: 'Сквозной удар застыл в цели', hRoller: 'Каток висит до конца таймстопа',
+    eStop: 'Время остановлено!', eNothing: 'Время снова идёт, ход не потрачен', eGo: 'Время снова идёт', eGoHit: 'Время пошло: все атаки ударили разом', hMuda: '30 ударов ждут конца таймстопа', hKnives: '15 ножей ждут конца таймстопа', hDonut: 'Сквозной удар застыл в цели', hRoller: 'Каток разбит кулаками и взорвётся после таймстопа',
     eMuda: 'MUDA! {p} на {s} уничтожен', eKnives: '15 ножей пронзили: {p} {s}', eDonut: 'Сквозной удар выбил: {p} {s}', eRoller: 'ROAD ROLLER уничтожил {c}!', eAll: 'Уничтожено: {c}', eKing: 'Король в зоне удара устоял, но ослаблен', eCheck: 'Шах!', eTake: 'Взято: {p} {s}',
     pieces: { one: '{n} фигуру', few: '{n} фигуры', many: '{n} фигур', other: '{n} фигуры' }, count: { one: '{n} фигура', few: '{n} фигуры', many: '{n} фигур', other: '{n} фигуры' }, names: ['', 'пешка', 'конь', 'слон', 'ладья', 'ферзь', 'король'],
     winYou: 'Победа!', lose: 'Поражение', winW: 'Белые победили!', winB: 'Чёрные победили!', draw: 'Ничья', mate: 'Мат', stalemate: 'Пат', material: 'Фигур не хватает для мата', repetition: 'Позиция повторилась трижды', fifty: '50 ходов без взятий и ходов пешками', time: 'Время вышло', timeDraw: 'Время вышло, но ставить мат нечем', resigned: 'Соперник сдался', resignedYou: 'Ты сдался', rematch: 'Реванш', look: 'Посмотреть доску', promote: 'Превратить пешку в',
@@ -1113,7 +1126,7 @@ const TEXT = {
     turnYou: 'Your turn', turnBot: 'The bot is thinking…', turnW: 'White to move', turnB: 'Black to move', checkTurn: '{t}. Check!', onlyPower: 'No moves left, but an ability can save the king!', aim: 'Choose a target. Esc cancels', aimRoller: 'Choose the centre of a 3×3 zone. Esc cancels', again: 'Tap again to strike',
     stopped: 'Time is stopped: walk the king and line up attacks', stoppedBot: 'The bot stopped time', release: 'Resume time', tipOn: 'A used ability waits for 2 of your turns.', tipOff: 'Cooldown is off.', tipNone: 'This side has no stand.',
     sNoTarget: 'No target', sUsed: 'Already used', sCd: 'Turns to wait: {n}', noTarget: 'This ability has no target right now', badMove: 'That move leaves the king under attack', kingOnly: 'Only the king moves in stopped time',
-    eStop: 'Time has stopped!', eNothing: 'Time flows again, the turn is still yours', eGo: 'Time flows again', eGoHit: 'Time flows again: every attack lands at once', hMuda: '30 blows wait for time to resume', hKnives: '15 knives wait for time to resume', hDonut: 'The punch is frozen in its target', hRoller: 'The roller hangs until time resumes',
+    eStop: 'Time has stopped!', eNothing: 'Time flows again, the turn is still yours', eGo: 'Time flows again', eGoHit: 'Time flows again: every attack lands at once', hMuda: '30 blows wait for time to resume', hKnives: '15 knives wait for time to resume', hDonut: 'The punch is frozen in its target', hRoller: 'The roller is beaten in and blows up when time resumes',
     eMuda: 'MUDA! Destroyed: {p} {s}', eKnives: '15 knives pierced: {p} {s}', eDonut: 'Punched off the board: {p} {s}', eRoller: 'ROAD ROLLER destroyed {c}!', eAll: 'Destroyed: {c}', eKing: 'The king in the zone survived, but is weakened', eCheck: 'Check!', eTake: 'Captured: {p} {s}',
     pieces: { one: '{n} piece', other: '{n} pieces' }, count: { one: '{n} piece', other: '{n} pieces' }, names: ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'],
     winYou: 'Victory!', lose: 'Defeat', winW: 'White wins!', winB: 'Black wins!', draw: 'Draw', mate: 'Checkmate', stalemate: 'Stalemate', material: 'Not enough pieces to mate', repetition: 'The position repeated three times', fifty: '50 moves without a capture or pawn move', time: 'Time ran out', timeDraw: 'Time ran out, but there is nothing to mate with', resigned: 'The opponent resigned', resignedYou: 'You resigned', rematch: 'Rematch', look: 'View the board', promote: 'Promote the pawn to',
@@ -1133,7 +1146,7 @@ const TEXT = {
     turnYou: 'Сенің жүрісің', turnBot: 'Бот ойланып жатыр…', turnW: 'Ақтың жүрісі', turnB: 'Қараның жүрісі', checkTurn: '{t}. Шах!', onlyPower: 'Жүріс жоқ, бірақ патшаны қабілет құтқарады!', aim: 'Нысананы таңда. Esc — бас тарту', aimRoller: '3×3 аймақтың ортасын таңда. Esc — бас тарту', again: 'Соғу үшін тағы бір рет бас',
     stopped: 'Уақыт тоқтады: патшамен жүр, шабуыл дайында', stoppedBot: 'Бот уақытты тоқтатты', release: 'Уақытты жүргізу', tipOn: 'Қолданылған қабілет сенің 2 жүрісіңді күтеді.', tipOff: 'Күту уақыты өшірулі.', tipNone: 'Бұл жақта станд жоқ.',
     sNoTarget: 'Нысана жоқ', sUsed: 'Қолданылды', sCd: 'Күту керек: {n} жүріс', noTarget: 'Бұл қабілетке қазір нысана жоқ', badMove: 'Бұл жүріс патшаны соққы астында қалдырады', kingOnly: 'Тоқтаған уақытта тек патша жүреді',
-    eStop: 'Уақыт тоқтады!', eNothing: 'Уақыт қайта жүрді, жүріс сенде қалды', eGo: 'Уақыт қайта жүрді', eGoHit: 'Уақыт жүрді: барлық шабуыл бірден тиді', hMuda: '30 соққы уақыттың жүруін күтуде', hKnives: '15 пышақ уақыттың жүруін күтуде', hDonut: 'Соққы нысанада қатып тұр', hRoller: 'Тегістегіш уақыт жүргенше ілулі тұр',
+    eStop: 'Уақыт тоқтады!', eNothing: 'Уақыт қайта жүрді, жүріс сенде қалды', eGo: 'Уақыт қайта жүрді', eGoHit: 'Уақыт жүрді: барлық шабуыл бірден тиді', hMuda: '30 соққы уақыттың жүруін күтуде', hKnives: '15 пышақ уақыттың жүруін күтуде', hDonut: 'Соққы нысанада қатып тұр', hRoller: 'Тегістегіш соққыланды, уақыт жүргенде жарылады',
     eMuda: 'MUDA! Жойылды: {p} {s}', eKnives: '15 пышақ тесіп өтті: {p} {s}', eDonut: 'Тақтадан ұшып кетті: {p} {s}', eRoller: 'ROAD ROLLER {c} жойды!', eAll: 'Жойылды: {c}', eKing: 'Аймақтағы патша аман қалды, бірақ әлсіреді', eCheck: 'Шах!', eTake: 'Алынды: {p} {s}',
     pieces: { other: '{n} фигураны' }, count: { other: '{n} фигура' }, names: ['', 'сарбаз', 'ат', 'піл', 'тура', 'уәзір', 'патша'],
     winYou: 'Жеңіс!', lose: 'Жеңіліс', winW: 'Ақ жеңді!', winB: 'Қара жеңді!', draw: 'Тең ойын', mate: 'Мат', stalemate: 'Пат', material: 'Мат қоюға фигура жетпейді', repetition: 'Позиция үш рет қайталанды', fifty: '50 жүріс алусыз және сарбазсыз', time: 'Уақыт бітті', timeDraw: 'Уақыт бітті, бірақ мат қоятын фигура жоқ', resigned: 'Қарсылас берілді', resignedYou: 'Сен берілдің', rematch: 'Қайта ойнау', look: 'Тақтаны көру', promote: 'Сарбазды айналдыру',
@@ -1258,7 +1271,7 @@ function place(ev) {
 }
 const stopped = (on) => { $('board').classList.toggle('frozen', on); if (!on) for (const el of dots) el.classList.remove('doom'); };
 /**
- * The stand: one picture on a layer behind the pieces. It is there while an ability is being aimed or
+ * The stand: one picture beside the board. It is there while an ability is being aimed or
  * performed and for as long as time is stopped; otherwise it is gone.
  */
 let ghostTimer = 0;
@@ -1267,15 +1280,15 @@ function ghost(hit) {
   if (!c) {
     if (!G || R || opts.anim === 'off') { clearTimeout(ghostTimer); el.hidden = true; el.className = ''; el.dataset.on = ''; return; }
     if (!el.dataset.on) return;
-    const at = spot(Core.kingAt(G.S.b, +el.dataset.on)); el.dataset.on = ''; el.className = 'out' + (opts.anim === 'calm' ? ' calm' : '');
-    if (opts.anim !== 'calm') Fx.wisps(at[0] + 0.5, at[1] + 0.2);
+    const at = el.getBoundingClientRect(), base = $('board').getBoundingClientRect(), u = base.width / 8; el.dataset.on = ''; el.className = 'out' + (opts.anim === 'calm' ? ' calm' : '');
+    if (opts.anim !== 'calm') Fx.wisps(Math.max(-1, (at.left + at.width / 2 - base.left) / u), Math.max(-0.8, Math.min((at.top + at.height * 0.7 - base.top) / u, at.left > base.left ? -0.3 : 9)));
     clearTimeout(ghostTimer); ghostTimer = setTimeout(() => { el.hidden = true; }, 320); return;
   }
-  // The king's square is read from the screen, so any size or zoom gives the same place.
-  const king = cells[Core.kingAt(G.S.b, c)].getBoundingClientRect(), base = $('board').getBoundingClientRect(), u = king.width; if (!u) return;
-  const h = u * 3.7, w = (h * 600) / 773, x = king.left - base.left + u / 2 - w / 2;
-  const y = Math.max(king.top - base.top + u * 0.75 - h, -0.95 * u); // near the top edge the head still shows
-  Object.assign(el.style, { width: w + 'px', height: h + 'px', translate: `${x}px ${y}px` });
+  // It stands beside the board, never on it, level with its king. Everything is measured on the screen.
+  const nook = $('nook'), box = nook.getBoundingClientRect(), king = cells[Core.kingAt(G.S.b, c)].getBoundingClientRect(); if (!king.width || !box.width) return;
+  const w = box.width, h = (w * 773) / 600, top = getComputedStyle(nook).getPropertyValue('--at').trim() === 'top';
+  const y = top ? 0 : Math.max(0, Math.min(box.height - h, king.top + king.height / 2 - box.top - h * 0.6));
+  Object.assign(el.style, { width: w + 'px', height: h + 'px', translate: `0 ${y}px` });
   if (el.dataset.on !== String(c)) { clearTimeout(ghostTimer); el.hidden = false; el.dataset.on = c; el.className = 'in flash' + (opts.anim === 'calm' ? ' calm' : ''); }
   else if (hit) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
