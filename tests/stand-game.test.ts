@@ -106,3 +106,13 @@ test('the computer plays legally on every level, with and without a stand', () =
   }
   expect(C.think(C.start({ fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1' }), 'hard', 300)[0]).toMatchObject({ from: sq('a1'), to: sq('a8') });
 }, 60_000);
+
+test('the review compares plain moves with plain moves and mentions a stronger ability', () => {
+  const S = world(); const plain = C.judge(S, true, 2, 200); const any = C.judge(S, false, 2, 200);
+  expect(plain.acts[0].k).toBe('move');
+  expect(plain.power.v).toBeGreaterThan(plain.v + 300);
+  expect(any.acts[0].k).not.toBe('move');
+  const mate = C.start({ fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1' });
+  expect(C.judge(mate, true, 3, 300)).toMatchObject({ text: 'Ra8#', v: C.MATE });
+  expect(C.gauge(C.start({ fen: '4k3/8/8/8/8/8/8/Q3K3 b - - 0 1' }), 2, 200)).toBeGreaterThan(700);
+});
