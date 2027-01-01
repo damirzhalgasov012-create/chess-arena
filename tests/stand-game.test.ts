@@ -226,6 +226,45 @@ test('D4C: only a mate brings the alternate king, once a game', () => {
   expect(C.result({ ...S, left: { 1: { train: 3, swap: 0 }, '-1': {} } })).toEqual({ win: -1, why: 'mate' });
 });
 
+const clones = (...names: string[]) => ({ k: 'hit', a: 'clones', list: names.map(sq) });
+
+test('D4C: three ghostly copies appear, and the turn goes on', () => {
+  const r = C.play(dirty(), clones('d1', 'b1', 'a2'));
+  expect(r.ev.made.map((m: any) => m.p)).toEqual([5, 2, 1]);
+  expect([Object.keys(r.S.g).length, r.S.b.filter((p: number) => p > 0).length, r.S.t, C.status(r.S, 'clones')]).toEqual([3, 19, 1, 'used']);
+  expect(run(r.S, 'e2e4').cd[1].clones).toBe(2);
+  expect(C.play(dirty(), clones('d1', 'd1', 'd1')).ev.made).toHaveLength(3);
+  for (const l of [['e1', 'd1', 'd1'], ['d1', 'd1'], ['d8', 'd1', 'd1'], ['e4', 'd1', 'd1'], ['d1', 'd1', 'd1', 'd1']]) expect(() => run(dirty(), clones(...l))).toThrow();
+  const again = { ...r.S, used: [], cd: { 1: {}, '-1': {} } };
+  expect(C.real(again, r.ev.made[0].sq)).toBe(false); // a ghost is not copied again
+});
+
+test('D4C: each ghost vanishes after five moves of its own', () => {
+  let S = dirty('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', { cooldown: false });
+  const { S: N, ev } = C.play(S, clones('a1', 'a1', 'a1')); S = N;
+  const other = ev.made[1].sq; let at0 = ev.made[0].sq;
+  for (let i = 0; i < 5; i++) {
+    const m = C.legal(S).find((x: any) => x.from === at0 && !S.b[x.to] && Math.abs(x.to - x.from) < 8 && !C.inCheck(C.play(S, { k: 'move', ...x }).S)) ?? C.legal(S).find((x: any) => x.from === at0);
+    const r = C.play(S, { k: 'move', ...m }); S = r.S; at0 = m.to;
+    expect(S.g[at0]?.n).toBe(i < 4 ? 4 - i : undefined);
+    expect(Boolean(r.ev.faded)).toBe(i === 4);
+    expect(S.b[at0]).toBe(i < 4 ? 4 : 0);
+    if (i < 4) { const e = C.legal(S).find((x: any) => !N.g[x.to] && x.to !== at0); S = C.play(S, { k: 'move', ...e }).S; }
+  }
+  expect([S.g[other]?.n, S.b[other]]).toEqual([5, 4]);
+});
+
+test('D4C: a ghost may not leave the king in check by vanishing, and a captured ghost is forgotten', () => {
+  const S = dirty('4r2k/8/8/8/8/8/8/K7 w - - 0 1');
+  S.b[sq('b1')] = 4; S.g = { [sq('b1')]: { c: 1, n: 1 } };
+  S.b[sq('h1')] = -4; S.b[sq('e8')] = 0; // the last move of a pinned ghost would open the rank
+  expect(C.legal(S).some((m: any) => m.from === sq('b1') && m.to === sq('c1'))).toBe(false);
+  S.g[sq('b1')].n = 2;
+  expect(C.legal(S).some((m: any) => m.from === sq('b1') && m.to === sq('c1'))).toBe(true);
+  S.t = -1;
+  expect(C.play(S, { k: 'move', from: sq('h1'), to: sq('b1') }).S.g).toEqual({});
+});
+
 test('the computer plays D4C legally on every level', () => {
   for (const level of ['easy', 'normal', 'medium', 'hard']) for (const black of ['world', 'star', 'd4c']) {
     let S = dirty(undefined, { black, cooldown: level !== 'normal' });
