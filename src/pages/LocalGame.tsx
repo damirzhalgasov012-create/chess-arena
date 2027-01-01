@@ -19,6 +19,8 @@ export function LocalGamePage() {
   const passed = (useLocation().state as { config?: LocalConfig } | null)?.config;
   let saved = load<SavedLocal>('session', LOCAL_KEY);
   if ((saved?.config.stand as unknown) === true) saved = null; // from before kings could have different stands
+  // A saved game must still be playable under today's rules.
+  if (saved) try { playOut(saved.state.sans, setupOf(saved.config)); } catch { saved = null; }
   const config = passed ?? saved?.config;
   if (!config) return <Navigate to="/" replace />;
   const state = saved?.config.id === config.id ? saved.state : freshState(config);
@@ -147,7 +149,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
         moves={moves} players={players} me={human} outcome={state.outcome} allowEval={!isStand}
         clock={state.timed ? { ms: state.ms, since: state.since, active: turn } : null}
         orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
-        canMove={(c) => c === turn && stand?.stop?.moves !== 0 && (!human || c === human)}
+        canMove={(c) => c === turn && (!human || c === human)}
         onMove={(move) => dispatch({ type: 'move', move, now: Date.now() })}
         pgn={() => (!setup ? buildPgn : (sans: string[], info: PgnInfo) => buildStandPgn(sans, info, setup))(state.sans, {
           event: config.mode === 'computer' ? 'vs Computer' : 'Same device', white: players.w.name, black: players.b.name,

@@ -45,7 +45,7 @@
     "pick": "Choose a Stand",
     "tagline": {"d4c": "Dirty Deeds Done Dirt Cheap: five powers drawn from parallel worlds.", "tw": "DIO's Stand: stopped time, a storm of fists, knives and a road roller.", "none": "Ordinary chess against an opponent with a Stand."},
     "bot": "Computer's Stand",
-    "about": {"bw": "Teleport one of your pieces to a free square", "ps": "Create a copy of your piece for 3 turns", "de": "Destroy an enemy piece with its double", "nv": "When mated: the king takes the place of a pawn", "lt": "When in check: throw the attacker away and strike", "zw": "Stop time for 9 seconds and make several moves", "mb": "30 punches: destroy an enemy piece", "kn": "15 knives: destroy an enemy piece", "dp": "Knock out the first piece in line with your king", "rr": "Crush the enemy pieces in a 3×3 square"},
+    "about": {"bw": "Teleport one of your pieces to a free square", "ps": "Create a copy of your piece for 3 turns", "de": "Destroy an enemy piece with its double", "nv": "When mated: the king takes the place of a pawn", "lt": "When in check: throw the attacker away and strike", "zw": "Stop time for 9 seconds: your king moves as often as you like", "mb": "30 punches: destroy an enemy piece", "kn": "15 knives: destroy an enemy piece", "dp": "Knock out the first piece in line with your king", "rr": "Crush the enemy pieces in a 3×3 square"},
     "status": {"noStand": "No Stand", "ready": "Ready", "cooldown": "Turns until ready: {{count}}", "spent": "No uses left", "copies": "Three copies already on the board", "noTarget": "No valid target", "needsCheck": "Only when in check", "needsMate": "Only when checkmated", "mated": "Can't save you from mate"},
     "left": "left: {{left}}",
     "queenUsed": "queen already used",
@@ -68,7 +68,8 @@
     "chooseZone": "Choose the centre of the 3×3 square",
     "stopped": "Time has stopped",
     "stoppedByEnemy": "Your opponent has stopped time",
-    "stopLeft": "Moves left: {{moves}} · attacks waiting: {{attacks}}",
+    "stopLeft": "King moves: {{moves}} · attacks waiting: {{attacks}}",
+    "log": {"title": "Event log", "zw": "Time has stopped!", "ze": "Time moves again.", "zeHits": "Time moves again! Pieces destroyed: {{count}}", "mb": "30 punches destroyed the piece on {{square}}", "mbHeld": "30 punches on {{square}} wait for time to resume", "kn": "15 knives struck the piece on {{square}}", "knHeld": "15 knives thrown at {{square}}, waiting for time to resume", "dp": "The piece on {{square}} was punched through", "dpHeld": "The piece on {{square}} is pierced and will fly off when time resumes", "rr": "ROAD ROLLER! Pieces destroyed: {{count}}", "rrHeld": "ROAD ROLLER hangs over {{square}}"},
     "resume": "Resume Time"
   },
   "game": {

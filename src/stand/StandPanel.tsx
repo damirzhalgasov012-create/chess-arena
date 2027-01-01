@@ -130,7 +130,7 @@ export function StandPanel({ stand, control, busy }: { stand: StandProps; contro
         <div className="stopped">
           {stand.stopEnds && <Countdown until={stand.stopEnds} busy={busy} />}
           <span>{t(side === turn ? 'stand.stopped' : 'stand.stoppedByEnemy')}
-            <small>{t('stand.stopLeft', { moves: state.stop.moves, attacks: state.stop.queue.length })}</small></span>
+            <small>{t('stand.stopLeft', { moves: state.stop.steps, attacks: state.stop.queue.length })}</small></span>
           {stand.canAct && <button className="btn small primary" disabled={busy} onClick={() => stand.onAbility('ZE')}>▶ {t('stand.resume')}</button>}
         </div>
       )}
@@ -144,12 +144,12 @@ export function StandPanel({ stand, control, busy }: { stand: StandProps; contro
         return (
           <button key={a} className={`ability ab-${a} ${status} ${choice?.ability === a ? 'chosen' : ''}`} disabled={!usable}
             aria-pressed={choice?.ability === a} onClick={() => control.start(a)}>
-            <span className="ability-icon">{status === 'cooldown' ? wait : ABILITY_ICON[a]}</span>
+            <span className="ability-icon">{status === 'cooldown' && wait ? wait : ABILITY_ICON[a]}</span>
             <span className="ability-text">
               <b>{ABILITY_NAME[a]}<kbd>{n + 1}</kbd></b>
               <small>{t(`stand.about.${a}`)}</small>
               <small className="ability-status">
-                {status === 'cooldown' ? t('stand.status.cooldown', { count: wait }) : t(`stand.status.${status}`)}
+                {a === 'zw' && state.stop && !wait ? t('stand.stopped') : status === 'cooldown' ? t('stand.status.cooldown', { count: wait }) : t(`stand.status.${status}`)}
                 {Number.isFinite(LIMIT[a]) && status !== 'spent' && ` · ${t('stand.left', { left: LIMIT[a] - used[a] })}`}
                 {a === 'ps' && state.sides[side].queenCopied && ` · ${t('stand.queenUsed')}`}
                 {a === 'de' && state.sides[side].queenErased && ` · ${t('stand.queenUsed')}`}

@@ -60,8 +60,7 @@ export function stoppedToken(s: StandState): string {
   const strike = options.sort((x, y) => y.value - x.value)[0];
   const now = s.stop!.acted ? outcomeNow(s, me) : -Infinity;
   if (strike && strike.value > now + 0.4) return strike.token;
-  if (!s.stop!.moves) return 'ZE';
-  const moves = new Chess(s.fen, { skipValidation: true }).moves({ verbose: true }).filter((m) => m.captured !== 'k')
+  const moves = new Chess(s.fen, { skipValidation: true }).moves({ verbose: true }).filter((m) => m.piece === 'k' && m.captured !== 'k')
     .map((m) => ({ m, v: glance(m.after, me) })).sort((x, y) => y.v - x.v).slice(0, 10).map(({ m }) => outcome(m.san));
   const move = moves.sort((x, y) => y.value - x.value)[0];
   return move && move.value > now + 0.4 ? move.token : 'ZE';
@@ -102,7 +101,7 @@ function ideas(s: StandState): Idea[] {
   if (statusOf(s, 'zw') === 'ready') {
     // Play the whole of stopped time in our head and judge where it leads.
     let state = playToken(s, 'ZW').state;
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 24; i++) {
       const token = stoppedToken(state);
       state = playToken(state, token).state;
       if (token === 'ZE') break;

@@ -243,7 +243,7 @@ function ComputerSetup({ stand }: { stand?: StandId | null }) {
   const [level, setLevel] = useState<LevelId>(saved && levels.some((l) => l.id === saved.level) ? saved.level : levels[0].id);
   const [choice, setChoice] = useState<Color | 'random'>(saved?.choice ?? 'w');
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
-  const [bot, setBot] = useState<StandId | null>(saved?.bot === undefined ? 'd4c' : saved.bot);
+  const [bot, setBot] = useState<StandId | null>(saved?.bot ?? null);
   const [sandbox, setSandbox] = useState(saved?.sandbox ?? false);
   const start = () => {
     save('local', 'computer', { level, choice, time, bot, sandbox });
@@ -277,7 +277,7 @@ function FriendSetup({ stand }: { stand?: StandId | null }) {
   const [names, setNames] = useState(saved?.names ?? { w: '', b: '' });
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
   const [white, setWhite] = useState<StandId | null>(stand ?? null);
-  const [black, setBlack] = useState<StandId | null>(stand ?? null);
+  const [black, setBlack] = useState<StandId | null>(null);
   const [sandbox, setSandbox] = useState(false);
   return (
     <form className="stack" onSubmit={(e) => {

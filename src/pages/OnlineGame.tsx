@@ -180,7 +180,7 @@ function OnlineGame({ id }: { id: string }) {
       moves={moves} players={players} me={me} outcome={outcome} clock={clock}
       allowEval={!!outcome}
       orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
-      canMove={(c) => active && c === me && c === turn && !pending && stand?.stop?.moves !== 0}
+      canMove={(c) => active && c === me && c === turn && !pending}
       onMove={move}
       pgn={() => game.pgn ?? (!setup ? buildPgn : (s: string[], info: PgnInfo) => buildStandPgn(s, info, setup))(sans, { event: 'Online game', white: players.w.name, black: players.b.name, timeControl: game.time_control, outcome })}
       onNewGame={() => navigate(isStand ? '/stand' : '/', { state: game.rated ? { queue: game.time_control } : { view: 'online' } })}

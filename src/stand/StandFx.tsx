@@ -7,7 +7,7 @@ import { RATIO, spriteUrl } from './art.ts';
 import { ABILITIES, ABILITY_NAME, colorOf, FX_QUICK_MS, fxLength, pieceAt, type Ply, type Stop } from './game.ts';
 import { playStandSound } from './sounds.ts';
 import { StandFigure } from './StandFigure.tsx';
-import { cracks, drawWorld, hitstop, KNIVES, RING, ringAngle, type Scene, shakeAt } from './worldFx.ts';
+import { cracks, drawWorld, splat, hitstop, KNIVES, knifeSpot, type Scene, shakeAt } from './worldFx.ts';
 
 const CALM_MS = 1200;
 /** Set when a device can't keep up; later effects then use fewer particles. */
@@ -88,7 +88,7 @@ function StandFx({ fx, orientation }: { fx: Playing; orientation: Color }) {
         left: `${place(script.beam.square, orientation).col * 12.5 + 1.5}%`, height: `${(place(script.beam.square, orientation).row + 1) * 12.5}%`, ...span(script.beam.start, script.beam.end),
       }} />}
       {script.ghosts.map((g, i) => (
-        <span key={i} className={`fx-piece ghost-${g.kind}`} style={{ ...box(g.square, orientation), ...span(g.start, g.end), ...(g.kind === 'fly' && away(ply.king!, g.square, orientation)) }}><PieceIcon code={code(g.piece)} /></span>
+        <span key={i} className={`fx-piece ghost-${g.kind}`} style={{ ...box(g.square, orientation), ...span(g.start, g.end), ...(g.kind === 'fly' && away(ply.released?.find((r) => r.ability === 'dp' && r.square === g.square)?.king ?? ply.king!, g.square, orientation)) }}><PieceIcon code={code(g.piece)} /></span>
       ))}
       {script.flash && <span className="fx-flash" style={{ ...box(script.flash.square, orientation), ...span(script.flash.at, script.flash.at + 450) }} />}
       {world && <WorldCanvas fx={fx} orientation={orientation} />}
@@ -119,7 +119,7 @@ function WorldCanvas({ fx, orientation }: { fx: Playing; orientation: Color }) {
     const { ply, scale, calm, quick } = fx;
     const scene: Scene = {
       ability: ply.ability!, king: middle(ply.king!, orientation), target: middle(ply.from, orientation), held: !!ply.stop,
-      released: (ply.released ?? []).map((r) => ({ ability: r.ability, at: middle(r.square, orientation) })), few: calm || quick || slow,
+      released: (ply.released ?? []).map((r) => ({ ability: r.ability, at: middle(r.square, orientation), king: middle(r.king ?? ply.king!, orientation) })), few: calm || quick || slow,
     };
     const board = canvas.closest<HTMLElement>('.board');
     const started = performance.now();
@@ -141,6 +141,8 @@ function WorldCanvas({ fx, orientation }: { fx: Playing; orientation: Color }) {
   return <canvas ref={ref} className="fx-canvas" />;
 }
 
+const wound = (x: number, y: number) => `M${splat(x, y, 0.22).map((p) => `${p.x} ${p.y}`).join('L')}Z`;
+
 /** Attacks hanging in stopped time. */
 function Frozen({ queue, orientation }: { queue: Stop['queue']; orientation: Color }) {
   return (
@@ -149,16 +151,17 @@ function Frozen({ queue, orientation }: { queue: Stop['queue']; orientation: Col
         const { x, y } = middle(square, orientation);
         if (ability === 'kn') {
           return Array.from({ length: KNIVES }, (_, n) => {
-            const a = ringAngle(n);
+            const { a, r } = knifeSpot({ x, y }, n);
             const [w, h] = [85, 85 / RATIO.knife]; // browsers round pictures smaller than one unit away
             return <image key={`${i}-${n}`} href={spriteUrl('knife')} x={-w / 2} y={-h / 2} width={w} height={h}
-              transform={`translate(${(x + Math.cos(a) * RING) * 100} ${(y + Math.sin(a) * RING) * 100}) rotate(${(a * 180) / Math.PI + 180})`} />;
+              transform={`translate(${(x + Math.cos(a) * r) * 100} ${(y + Math.sin(a) * r) * 100}) rotate(${(a * 180) / Math.PI + 180})`} />;
           });
         }
         const lines = cracks(x, y, ability === 'rr' ? 1.7 : 0.55, ability === 'rr' ? 8 : ability === 'dp' ? 4 : 1);
         const d = lines.map((l) => `M${l.map((p) => `${p.x} ${p.y}`).join('L')}`).join('');
         return (
           <g key={i} fill="none" strokeLinejoin="round" transform="scale(100)">
+            {ability === 'dp' && <><circle cx={x} cy={y} r=".47" fill="rgba(214,30,40,.25)" /><path d={wound(x, y)} fill="#d3202c" stroke="#4d060c" strokeWidth=".03" /><circle cx={x} cy={y} r=".08" fill="#1b0406" /></>}
             <path d={d} stroke="#ffecaa" strokeWidth=".075" /><path d={d} stroke="#1b1404" strokeWidth=".035" />
             {ability === 'rr' && <image href={spriteUrl('roller')} x={x - 1.55} y={y - 0.25 - 1.55 / RATIO.roller} width="3.1" height={3.1 / RATIO.roller} opacity=".5" transform={`rotate(-3.4 ${x} ${y})`} />}
           </g>

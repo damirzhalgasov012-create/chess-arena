@@ -151,7 +151,12 @@ test('a side without a stand has no abilities, and mate against it is final', ()
 });
 
 const TW = { w: 'tw', b: 'tw' } as const;
-const tw = (fen?: string) => startState(fen, TW);
+/** Past the opening turns in which The World has to wait. */
+const tw = (fen?: string) => {
+  const s = startState(fen, TW);
+  for (const c of ['w', 'b'] as const) s.sides[c].cd = { ...startState().sides[c].cd };
+  return s;
+};
 
 test('The World: a blow removes one enemy piece, spends the turn, waits two own turns', () => {
   for (const a of ['MB', 'KN'] as const) {
@@ -198,19 +203,27 @@ test('Road Roller: clears enemies in 3×3; a king there survives but may not cas
   expect(board(own)).toBe('4k3/8/8/8/4P3/8/8/4K3');
 });
 
-test('Time Stop: three moves, attacks wait, and everything lands together', () => {
-  let s = run(tw(), 'ZW', 'e4', 'KN:d8', 'MB:a8');
+test('The World: abilities open up over the first turns, but not in the sandbox', () => {
+  const s = startState(undefined, TW);
+  expect(s.sides.w.cd).toMatchObject({ zw: 4, mb: 3, kn: 3, dp: 2, rr: 5 });
+  expect(statusOf(run(s, 'e4', 'e5', 'Nf3', 'Nc6', 'a3', 'a6'), 'mb')).toBe('ready');
+  expect(statusOf(startState(undefined, { w: 'tw', b: null, sandbox: true }), 'zw')).toBe('ready');
+});
+
+test('Time Stop: the king walks freely, attacks wait, and everything lands together', () => {
+  let s = run(tw('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1'), 'ZW', 'KN:d8', 'MB:a8');
   expect(turnOfFen(s.fen)).toBe('w');
   expect(board(s)).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
   expect(() => playToken(s, 'KN:c8')).toThrow();
   expect(() => playToken(s, 'ZW')).toThrow();
   expect(standOutcome(s)).toBeNull();
-  s = run(s, 'Qf3', 'Bc4');
-  expect(() => playToken(s, 'a3')).toThrow();
+  for (const m of ['a3', 'Nf3', 'Qe2']) expect(() => playToken(s, m)).toThrow();
+  s = run(s, 'Ke2', 'Ke3', 'Kf3', 'Kg3', 'Kh3');
+  expect(s.stop?.steps).toBe(5);
   const end = playToken(s, 'ZE');
   expect(end.ply.hits?.map((h) => h.square)).toEqual(['d8', 'a8']);
-  expect(board(end.state)).toBe('1nb1kbnr/pppppppp/8/8/2B1P3/5Q2/PPPP1PPP/RNB1K1NR');
-  expect(end.state.fen.split(' ').slice(1).join(' ')).toBe('b KQk - 0 1');
+  expect(board(end.state)).toBe('1nb1kbnr/pppppppp/8/8/4P3/7K/PPPP1PPP/RNBQ1BNR');
+  expect(end.state.fen.split(' ').slice(1).join(' ')).toBe('b k - 0 1');
   expect([end.state.sides.w.cd.zw, end.state.sides.w.cd.kn]).toEqual([4, 2]);
 });
 
@@ -219,9 +232,8 @@ test('Time Stop: doing nothing keeps the turn; the enemy king is never taken', (
   expect(turnOfFen(s.fen)).toBe('w');
   expect(s.fen).toBe(startState().fen);
   expect(statusOf(s, 'zw')).toBe('cooldown');
-  const check = run(tw('4k3/8/8/8/8/8/8/K3R2Q w - - 0 1'), 'ZW', 'Qh5');
-  expect(() => playToken(check, 'Qxe8')).toThrow();
-  expect(() => playToken(check, 'Rxe8')).toThrow();
+  const near = run(tw('8/8/8/3k4/8/3K4/8/8 w - - 0 1'), 'ZW');
+  expect(() => playToken(near, 'Kd4')).toThrow();
 });
 
 test('Time Stop: a way out of check, but not of mate', () => {
@@ -234,7 +246,7 @@ test('Time Stop: a way out of check, but not of mate', () => {
 
 test('sandbox removes the waiting, and the text format keeps the set-up', () => {
   const setup = { w: 'tw', b: null, sandbox: true } as const;
-  const tokens = ['ZW', 'MB:d8', 'MB:a8', 'e4', 'ZE', 'a6', 'KN:h8', 'a5', 'KN:g8', 'h6', 'ZW', 'd4', 'ZE'];
+  const tokens = ['ZW', 'MB:d8', 'MB:a8', 'ZE', 'a6', 'KN:h8', 'a5', 'KN:g8', 'h6', 'ZW', 'RR:b7', 'ZE'];
   const s = replayStand(tokens, startState(undefined, setup)).state;
   expect(statusOf(run(s, 'h5'), 'zw')).toBe('ready');
   const text = writeStandPgn(tokens, {}, setup);

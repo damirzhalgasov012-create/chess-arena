@@ -24,9 +24,10 @@ export const LIMIT: Record<Ability, number> = {
 };
 export const MAX_COPIES = 3;
 export const COPY_TURNS = 3;
-/** The World: how long time stands still, and how many ordinary moves fit into it. */
+/** Own turns before a stand's abilities can first be used (not in the sandbox). */
+const WARMUP: Partial<Record<Ability, number>> = { zw: 4, mb: 3, kn: 3, dp: 2, rr: 5 };
+/** The World: how long time stands still. Only the king walks in it, as often as it likes. */
 export const STOP_MS = 9000;
-export const STOP_MOVES = 3;
 
 /** Animation lengths. Clocks wait for them, so an effect never costs anyone time. */
 export const FX_MS: Record<Ability, number> = {
@@ -53,7 +54,8 @@ interface Side {
   cd: Record<Ability, number>; used: Record<Ability, number>; queenCopied: boolean; queenErased: boolean;
 }
 /** Stopped time: the side to move keeps the turn, and attacks wait in the queue. */
-export interface Stop { queue: { ability: Attack; square: string }[]; moves: number; acted: boolean; resets: boolean }
+/** `king` is where the blow came from; `steps` counts the king's moves. */
+export interface Stop { queue: { ability: Attack; square: string; king?: string }[]; steps: number; acted: boolean; resets: boolean }
 export interface StandState { fen: string; copies: Copy[]; sides: Record<Color, Side>; keys: string[]; stop?: Stop }
 
 export interface StandPly {
@@ -82,7 +84,8 @@ const zeros = () => Object.fromEntries([...ALL, 'ze'].map((a) => [a, 0])) as Rec
 const BOTH_D4C: Setup = { w: 'd4c', b: 'd4c' };
 export function startState(fen = START, setup: Setup = BOTH_D4C): StandState {
   const make = (c: Color): Side => ({
-    stand: setup[c], sandbox: !!setup.sandbox, cd: zeros(), used: zeros(), queenCopied: false, queenErased: false,
+    stand: setup[c], sandbox: !!setup.sandbox,
+    cd: { ...zeros(), ...(setup[c] === 'tw' && !setup.sandbox && WARMUP) }, used: zeros(), queenCopied: false, queenErased: false,
   });
   const s: StandState = { fen, copies: [], sides: { w: make('w'), b: make('b') }, keys: [] };
   return { ...s, keys: [keyOf(s)] };
@@ -381,7 +384,7 @@ export function playToken(s: StandState, move: string | { from: string; to: stri
         const side = sides[me];
         side.used[ability]++;
         side.cd[ability] = side.sandbox ? 0 : COOLDOWN[ability];
-        const stop: Stop = { ...s.stop, queue: [...s.stop.queue, { ability, square: from }], acted: true };
+        const stop: Stop = { ...s.stop, queue: [...s.stop.queue, { ability, square: from, king }], acted: true };
         return {
           state: { ...s, sides, stop },
           ply: { ...extra, token, san: label, color: me, before: s.fen, after: s.fen, ability, king, copies, expired: [], stop },
@@ -420,7 +423,7 @@ export function playToken(s: StandState, move: string | { from: string; to: stri
     const chess = chessOf(s.fen);
     const played = chess.move(move);
     // Only possible in stopped time, when the enemy king can't step aside.
-    if (played.captured === 'k' || (s.stop && !s.stop.moves)) bad();
+    if (played.captured === 'k' || (s.stop && played.piece !== 'k')) bad();
     const wasCopy = !!copyAt(s, played.from);
     const victim = played.isEnPassant() ? played.to[0] + played.from[1] : played.to;
     const tookCopy = !!copyAt(s, victim);
@@ -437,7 +440,7 @@ export function playToken(s: StandState, move: string | { from: string; to: stri
     // Time stands still: the turn, the cooldowns and the copies' lives don't move on.
     if (checked(settled(next, s.stop.queue, me), me)) bad();
     const fen = [writeBoard(next), me, castling(rights, next), '-', half, full].join(' ');
-    const stop: Stop = { ...s.stop, moves: s.stop.moves - 1, acted: true, resets: s.stop.resets || resets };
+    const stop: Stop = { ...s.stop, steps: s.stop.steps + 1, acted: true, resets: s.stop.resets || resets };
     return {
       state: { ...s, fen, copies, stop },
       ply: { ...extra, token, san: label, color: me, before: s.fen, after: fen, king, copies, expired: [], stop },
@@ -467,7 +470,7 @@ function stopTime(s: StandState, token: 'ZW' | 'ZE'): { state: StandState; ply: 
     if (statusOf(s, 'zw') !== 'ready') throw new Error('illegal_move');
     sides[me].used.zw++;
     sides[me].cd.zw = sides[me].sandbox ? 0 : COOLDOWN.zw;
-    const stop: Stop = { queue: [], moves: STOP_MOVES, acted: false, resets: false };
+    const stop: Stop = { queue: [], steps: 0, acted: false, resets: false };
     return { state: { ...s, sides, stop }, ply: { ...base, san: 'ZA WARUDO!', ability: 'zw', stop } };
   }
   if (!s.stop) throw new Error('illegal_move');

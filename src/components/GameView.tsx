@@ -8,6 +8,7 @@ import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
 import type { Ply } from '../stand/game.ts';
 import { StandLayer, useStandFx } from '../stand/StandFx.tsx';
+import { StandLog } from '../stand/StandLog.tsx';
 import { StandPanel, type StandProps, useAbilityChoice } from '../stand/StandPanel.tsx';
 import { Board } from './Board.tsx';
 import { type ClockInfo, EvalBar, MoveList, type PlayerInfo, PlayerBar, StepButtons, useArrowKeys } from './GameParts.tsx';
@@ -107,6 +108,7 @@ export function GameView(p: GameViewProps) {
       </div>
       <aside className="sidebar">
         {p.stand && !outcome && <StandPanel stand={p.stand} control={abilities} busy={busy} />}
+        {p.stand && <StandLog moves={moves} index={index} />}
         <h2 className="side-title">{t('game.moves')}</h2>
         <MoveList moves={moves} index={index} onSelect={go} />
         {outcome && <div className="result-line"><b>{outcome.result === '*' ? '–' : outcome.result}</b> {t(`result.reason.${outcome.reason}`)}</div>}

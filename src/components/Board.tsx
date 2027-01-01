@@ -52,6 +52,8 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
 
   const targets = useMemo(
     () => (selected ? chess.moves({ square: selected as Square, verbose: true }).filter((m) => m.captured !== 'k') : []), [chess, selected]);
+  /** In stopped time only the king walks. */
+  const mine = (square: string) => { const p = chess.get(square as Square); return p?.color === turn && (!stopped || p.type === 'k'); };
 
   const attempt = (from: string, to: string): 'none' | 'moved' | 'promote' => {
     const options = chess.moves({ square: from as Square, verbose: true }).filter((m) => m.to === to && m.captured !== 'k');
@@ -76,8 +78,7 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
     if (!movable) return;
     if (active?.promoteTo) return setPicked(null);
     if (selected && selected !== square && attempt(selected, square) !== 'none') return;
-    const mine = chess.get(square as Square)?.color === turn;
-    setPicked(mine && square !== selected ? { fen, from: square } : null);
+    setPicked(mine(square) && square !== selected ? { fen, from: square } : null);
   };
 
   const styles = useMemo(() => {
@@ -119,7 +120,7 @@ export function Board({ fen, orientation, canMove, onMove, lastMove, badge, arro
         animationDurationInMs: still ? 0 : 180,
         allowDragging: movable,
         dragActivationDistance: 4,
-        canDragPiece: ({ piece }) => movable && piece.pieceType[0] === turn,
+        canDragPiece: ({ piece }) => movable && piece.pieceType[0] === turn && (!stopped || piece.pieceType[1] === 'K'),
         onPieceDrag: ({ square }) => { if (square) setPicked({ fen, from: square }); },
         onPieceDrop: ({ sourceSquare, targetSquare }) =>
           movable && !!targetSquare && attempt(sourceSquare, targetSquare) === 'moved',

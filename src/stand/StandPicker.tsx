@@ -3,14 +3,14 @@ import { load, save } from '../lib/storage.ts';
 import { STAND_NAME, type StandId } from './game.ts';
 import { StandFigure } from './StandFigure.tsx';
 
-const CHOICES: (StandId | null)[] = ['d4c', 'tw', null];
+const CHOICES: (StandId | null)[] = ['tw', 'd4c', null];
 export const savedStand = (): StandId | null => {
   const v = load<StandId | 'none'>('local', 'stand');
-  return v === 'none' ? null : v === 'tw' ? 'tw' : 'd4c';
+  return v === 'none' ? null : v === 'd4c' ? 'd4c' : 'tw';
 };
 export const saveStand = (v: StandId | null) => save('local', 'stand', v ?? 'none');
 
-/** D4C, The World or no stand at all. */
+/** The World, D4C or no stand at all. */
 export function StandPicker({ label, value, onChange, small }: { label: string; value: StandId | null; onChange: (v: StandId | null) => void; small?: boolean }) {
   const { t } = useTranslation();
   return (

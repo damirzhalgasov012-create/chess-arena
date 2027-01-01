@@ -205,6 +205,7 @@ main.stand-mode.tw { --green: #e5b94c; --green-dark: #8d6a1c; } .tw .home-stand 
 .stopped { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-radius: 8px; background: #33414f; font-weight: 700; } .stopped small { display: block; font-weight: 400; color: #cfd8e2; } .stopped .btn { margin-left: auto; }
 .stop-clock { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; overflow: hidden; background: #0f111a; font: 900 26px/1 system-ui; color: #ffd95e; } .stop-clock i { position: absolute; left: 0; bottom: 0; height: 4px; background: #e5b94c; }
 .board > div:first-child { transition: filter .9s ease; } .board.time-stop > div:first-child { filter: grayscale(.8) sepia(.25) hue-rotate(170deg) brightness(.92); }
+.stand-log { list-style: none; margin: 0; padding: 7px 12px; flex: none; border-left: 3px solid #e5b94c; background: rgba(229,185,76,.08); font-size: 13px; color: #a9a395; } .stand-log li:first-child { color: #ffe7a0; font-weight: 700; }
 .fx-frozen { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 
 /* Ability effects: a layer over the board, timed by inline delays and durations */

@@ -9,7 +9,7 @@ export interface Scene {
   target: Point;
   /** Prepared in stopped time: stops just before it lands. */
   held: boolean;
-  released: { ability: Attack; at: Point }[];
+  released: { ability: Attack; at: Point; king: Point }[];
   /** Fewer things on screen, no shaking or flashes. */
   few: boolean;
 }
@@ -25,8 +25,14 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const out = (k: number) => 1 - (1 - k) ** 3;
 type G = CanvasRenderingContext2D;
 
-export const ringAngle = (i: number) => (i / KNIVES) * Math.PI * 2 + 0.2;
-export const RING = 0.92;
+/** Where knife `i` hangs around its victim: a full ring, or at the edge of the board a half (or quarter) ring in rows. */
+export function knifeSpot(at: Point, i: number): { a: number; r: number } {
+  const [dx, dy] = [at.x < 1 ? 1 : at.x > 7 ? -1 : 0, at.y < 1 ? 1 : at.y > 7 ? -1 : 0];
+  if (!dx && !dy) return { a: (i / KNIVES) * Math.PI * 2 + 0.2, r: 0.92 };
+  const rows = dx && dy ? 3 : 2;
+  const width = dx && dy ? Math.PI / 2 : Math.PI;
+  return { a: Math.atan2(dy, dx) + ((i + 0.5) / KNIVES - 0.5) * width, r: 0.92 + (i % rows) * 0.62 };
+}
 
 function star(g: G, x: number, y: number, r: number, alpha: number, color = '#fff6d8', seed = 0) {
   if (alpha <= 0) return;
@@ -47,20 +53,49 @@ function star(g: G, x: number, y: number, r: number, alpha: number, color = '#ff
   g.restore();
 }
 
-function shout(g: G, text: string, x: number, y: number, size: number, alpha: number, tilt: number) {
+function shout(g: G, text: string, x: number, y: number, size: number, alpha: number, tilt: number, [fill, edge] = ['#ffd95e', '#1b1404']) {
   if (alpha <= 0) return;
   g.save();
   g.globalAlpha = Math.min(1, alpha);
-  g.translate(Math.max(1, Math.min(7, x)), Math.max(0.4, Math.min(7.7, y)));
+  g.translate(Math.max(1.5, Math.min(6.5, x)), Math.max(0.4, Math.min(7.7, y)));
   g.rotate(tilt);
   g.font = `italic 900 ${size}px "Arial Black", Impact, system-ui, sans-serif`;
   g.textAlign = 'center';
   g.lineJoin = 'round';
   g.lineWidth = size * 0.22;
-  g.strokeStyle = '#1b1404';
+  g.strokeStyle = edge;
   g.strokeText(text, 0, 0);
-  g.fillStyle = '#ffd95e';
+  g.fillStyle = fill;
   g.fillText(text, 0, 0);
+  g.restore();
+}
+
+/** Outline of an ink-like splash. */
+export const splat = (x: number, y: number, r: number): Point[] => Array.from({ length: 22 }, (_, i) => {
+  const d = r * (i % 2 ? 0.5 : 0.75 + rnd(i + 3) * 0.6);
+  return { x: x + Math.cos((i / 11) * Math.PI) * d, y: y + Math.sin((i / 11) * Math.PI) * d };
+});
+/** Anime-style red spray, thrown out along the blow. */
+function spray(g: G, t: number, at: Point, angle: number, few: boolean) {
+  const k = t / 520;
+  if (k <= 0 || k >= 1) return;
+  g.save();
+  g.globalAlpha = Math.min(1, (1 - k) * 1.6);
+  g.fillStyle = '#d3202c';
+  g.beginPath();
+  for (const p of splat(at.x, at.y, 0.3 + 0.35 * out(k))) g.lineTo(p.x, p.y);
+  g.fill();
+  for (let i = 0; i < (few ? 8 : 26); i++) {
+    const a = angle + (rnd(i) - 0.5) * 1.5;
+    const d = (0.5 + rnd(i + 40) * 2.4) * out(k);
+    g.save();
+    g.translate(at.x + Math.cos(a) * d, at.y + Math.sin(a) * d + k * k * 0.5);
+    g.rotate(a);
+    g.beginPath();
+    g.ellipse(0, 0, 0.05 + rnd(i + 80) * 0.13, 0.03 + rnd(i + 90) * 0.04, 0, 0, 7);
+    g.fill();
+    g.restore();
+  }
   g.restore();
 }
 
@@ -232,8 +267,8 @@ export function drawWorld(g: G, t: number, s: Scene) {
       const start = 280 + i * (held ? 28 : 55);
       const fan = (i - (KNIVES - 1) / 2) / KNIVES;
       const from = { x: king.x + cos * 0.35 - sin * fan * 1.8, y: king.y + sin * 0.35 + cos * fan * 1.8 };
-      const a = ringAngle(i);
-      const to = held ? { x: target.x + Math.cos(a) * RING, y: target.y + Math.sin(a) * RING } : { x: target.x - cos * 0.3 - sin * fan * 0.5, y: target.y - sin * 0.3 + cos * fan * 0.5 };
+      const { a, r } = knifeSpot(target, i);
+      const to = held ? { x: target.x + Math.cos(a) * r, y: target.y + Math.sin(a) * r } : { x: target.x - cos * 0.3 - sin * fan * 0.5, y: target.y - sin * 0.3 + cos * fan * 0.5 };
       const k = (t - start) / 260;
       if (t < 120 || k > 5) continue;
       const p = held ? out(clamp(k)) : clamp(k);
@@ -262,6 +297,7 @@ export function drawWorld(g: G, t: number, s: Scene) {
     const d = mix(start, Math.hypot(target.x - king.x, target.y - king.y) - 0.5, strike ** 2);
     if (t > 150) sprite(g, 'fist', king.x + cos * d, king.y + sin * d, 1.35, angle, clamp((t - 150) / 120) * clamp((land + 520 - t) / 250), cos < 0);
     if (strike > 0 && strike < 1) ring(g, king.x + cos * d, king.y + sin * d, 0.7, 0.06, '#ffd95e', 1 - strike);
+    spray(g, t - land, target, angle, few);
     const k = (t - land) / 330;
     if (k > 0 && k < 1) {
       star(g, target.x, target.y, 0.6 + k * 0.7, 1 - k, '#ff5a4d', 2);
@@ -280,6 +316,11 @@ export function drawWorld(g: G, t: number, s: Scene) {
       explosion(g, t - HIT.rrEnd, target, few);
     }
     dust(g, t - HIT.rr, target.x, target.y + 0.6, 1.9, 900, few);
+    // Manga sound effects, white on pink, on both sides of the impact.
+    for (const [i, text] of ['ドグッ', 'ドドド'].entries()) {
+      const k = (t - HIT.rr - i * 110) / 850;
+      if (k > 0 && k < 1) shout(g, text, target.x + (i ? 1.9 : -1.9), target.y + (i ? 1.3 : -1.5), 0.75 + 0.35 * out(clamp(k * 5)), 3 - k * 3, i ? 0.16 : -0.2, ['#fff', '#e8418f']);
+    }
     if (t > 350 && t < 2600) shout(g, 'ROAD ROLLER DA!', 4, target.y > 4 ? 1.3 : 6.9, 0.72, clamp((t - 350) / 150) * clamp(((held ? 1700 : 2600) - t) / 200), -0.06);
   }
   if (s.ability === 'ze') {
@@ -288,14 +329,15 @@ export function drawWorld(g: G, t: number, s: Scene) {
     clockFace(g, king, 1.5, clamp(t / 120) * clamp((800 - t) / 250), -7 * (1 - clamp(t / 600)));
     s.released.forEach((r, n) => {
       const { x, y } = r.at;
-      const a = Math.atan2(y - king.y, x - king.x);
+      const a = Math.atan2(y - r.king.y, x - r.king.x);
       if (r.ability === 'kn') {
         for (let i = 0; i < KNIVES; i++) {
-          const b = ringAngle(i);
-          const d = mix(RING, 0.3, clamp((t - HIT.ze + 130) / 130) ** 2);
+          const { a: b, r: far } = knifeSpot(r.at, i);
+          const d = mix(far, 0.3, clamp((t - HIT.ze + 130) / 130) ** 2);
           sprite(g, 'knife', x + Math.cos(b) * d, y + Math.sin(b) * d, 0.85, b + Math.PI, 1 - clamp((t - HIT.ze - 80) / 200));
         }
       }
+      if (r.ability === 'dp') spray(g, t - HIT.ze, r.at, a, few);
       if (r.ability === 'mb') barrage(g, t, { start: 420, gap: 18, count: 18, x, y, angle: a, spread: 0.9, width: 0.8, few });
       if (r.ability === 'rr') {
         crackLines(g, x, y, 1.8, clamp((1950 - t) / 300), 8);
