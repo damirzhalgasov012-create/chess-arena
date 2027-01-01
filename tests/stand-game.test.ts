@@ -175,6 +175,64 @@ test('two charged time stops collide; the one who began may try again next turn'
   expect(run(C.start({ white: 'star', black: 'world', cooldown: false }), 'stop').stop).not.toBeNull();
 });
 
+const dirty = (fen?: string, more = {}) => C.start({ white: 'd4c', fen, ...more });
+const flag = (from: string, to: string) => ({ k: 'hit', a: 'flag', from: sq(from), to: sq(to) });
+const backRank = '4k3/8/8/8/8/8/5PPP/r5K1 w - - 0 1';
+
+test('D4C: the flag carries the king or a piece, or makes them change places', () => {
+  expect(at(run(dirty(), flag('e1', 'c4')), 'c4')).toBe(6);
+  const S = run(dirty(), flag('d1', 'd8'));
+  expect([at(S, 'd8'), at(S, 'd1'), S.t, C.status(S, 'flag')]).toEqual([5, 0, 1, 'used']);
+  const T = run(dirty(), flag('h1', 'e1'));
+  expect([at(T, 'h1'), at(T, 'e1')]).toEqual([6, 4]);
+  for (const [a, b] of [['e1', 'c6'], ['e1', 'e7'], ['d1', 'e8'], ['a2', 'b8'], ['d1', 'a1'], ['a2', 'h1']]) expect(() => run(dirty(), flag(a, b))).toThrow();
+  expect(run(S, 'e2e4').cd[1].flag).toBe(2);
+});
+
+test('D4C: a collapse destroys any piece but the kings', () => {
+  expect(at(run(dirty(), 'collapse:d8'), 'd8')).toBe(0);
+  expect(at(run(dirty(), 'collapse:a1'), 'a1')).toBe(0);
+  expect(() => run(dirty(), 'collapse:e8')).toThrow();
+  expect(() => run(dirty(), 'collapse:e1')).toThrow();
+});
+
+test('D4C: Love Train needs a check, turns it away, and works three times a game', () => {
+  const train = { k: 'hit', a: 'train', r: 0.5 };
+  expect(C.status(dirty(), 'train')).toBe('wait');
+  expect(() => run(dirty(), train)).toThrow();
+  const S = dirty('rnb1kbnr/pppp1ppp/8/8/7q/8/PPPPP1PP/RNBQKBNR w KQkq - 0 1');
+  for (let r = 0; r < 1; r += 0.07) {
+    const N = C.play(S, { ...train, r });
+    expect(N.ev.moves).toMatchObject([{ from: sq('h4'), p: -5 }]);
+    expect([C.inCheck(N.S), N.S.t, N.S.left[1].train, N.S.b.filter((p: number) => p < 0).length]).toEqual([false, 1, 2, 14]);
+  }
+  expect(C.play(S, train).S.b).toEqual(C.play(S, train).S.b); // undo and the review replay the same ray
+  const two = C.play(dirty('4k3/8/8/8/1b6/8/8/K3r2r w - - 0 1'), train); // whatever stood behind is turned away too
+  expect(C.inCheck(two.S)).toBe(false);
+  const spent = { ...S, left: { ...C.start({ white: 'd4c' }).left, 1: { train: 0, swap: 1 } } };
+  expect(C.status(spent, 'train')).toBe('spent');
+});
+
+test('D4C: only a mate brings the alternate king, once a game', () => {
+  const S = dirty(backRank);
+  expect([C.mated(S), C.result(S), C.status(S, 'swap')]).toEqual([true, null, 'ready']);
+  const r = C.play(S, { k: 'hit', a: 'swap' });
+  expect([C.inCheck(r.S), C.status(r.S, 'swap'), r.S.t]).toEqual([false, 'spent', 1]);
+  expect(C.legal(r.S).length).toBeGreaterThan(0);
+  expect(C.status(dirty(), 'swap')).toBe('wait');
+  S.cd[1] = { flag: 1, collapse: 1, train: 1, swap: 0 };
+  expect(C.result(S)).toBeNull();
+  expect(C.think(S, 'easy')[0]).toMatchObject({ a: 'swap' });
+  expect(C.result({ ...S, left: { 1: { train: 3, swap: 0 }, '-1': {} } })).toEqual({ win: -1, why: 'mate' });
+});
+
+test('the computer plays D4C legally on every level', () => {
+  for (const level of ['easy', 'normal', 'medium', 'hard']) for (const black of ['world', 'star', 'd4c']) {
+    let S = dirty(undefined, { black, cooldown: level !== 'normal' });
+    for (let i = 0; i < 16 && !C.result(S); i++) { const t = S.t; S = run(S, ...C.think(S, level, 60)); if (!C.result(S)) expect(S.t).toBe(-t); }
+  }
+}, 60_000);
+
 test('the review compares plain moves with plain moves and mentions a stronger ability', () => {
   const S = world(); const plain = C.judge(S, true, 2, 200); const any = C.judge(S, false, 2, 200);
   expect(plain.acts[0].k).toBe('move');
