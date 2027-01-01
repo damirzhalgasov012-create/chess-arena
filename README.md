@@ -14,7 +14,7 @@ npm run build    # type-check + production build in dist/
 - `locales/` – `kk.json`, `ru.json`, `en.json`; a test fails if keys or placeholders differ
 - `src/pages`, `src/components` – screens and shared UI (`GameView` serves every game mode)
 - `src/game` – pure local game logic; `src/engine` – Stockfish wrapper, evaluation, grading
-- `public/stand/index.html` – Play with a Stand: the whole game in one self-contained file, with three stands: The World, Star Platinum and D4C (its tests: `tests/stand-game.test.ts`)
+- `public/stand/index.html` – Play with a Stand: the whole game in one self-contained file, with four stands: The World, Star Platinum, D4C and King Crimson (its tests: `tests/stand-game.test.ts`)
   - The stands' voices are synthetic speech made with Open JTalk and the voice "NIT ATR503 M001" (Nagoya Institute of Technology, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), modified
 - `src/online` – auth, matchmaking, friend invites, requests to the server
 - `supabase/migrations` – tables, row-level security, matchmaking, Elo

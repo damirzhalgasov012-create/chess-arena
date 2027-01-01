@@ -8,7 +8,7 @@ const source = /<script id="engine">([\s\S]*?)<\/script>/.exec(html)![1];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const C: any = new Function(`${source}; return Core;`)();
 const sq = C.square;
-type State = { b: number[]; t: number; used: string[]; stop: { steps: number } | null; cd: Record<number, Record<string, number>> };
+type State = { b: number[]; t: number; used: string[]; stop: { steps: number } | null; cd: Record<number, Record<string, number>>; vision?: any; fate?: any; mist?: any; seen?: any };
 const world = (fen?: string, more = {}) => C.start({ white: 'world', fen, ...more });
 const star = (fen?: string, more = {}) => C.start({ white: 'star', fen, ...more });
 const names = (l: number[]) => l.map(C.name).sort();
@@ -269,6 +269,75 @@ test('the computer plays D4C legally on every level', () => {
   for (const level of ['easy', 'normal', 'medium', 'hard']) for (const black of ['world', 'star', 'd4c']) {
     let S = dirty(undefined, { black, cooldown: level !== 'normal' });
     for (let i = 0; i < 16 && !C.result(S); i++) { const t = S.t; S = run(S, ...C.think(S, level, 60)); if (!C.result(S)) expect(S.t).toBe(-t); }
+  }
+}, 60_000);
+
+const crimson = (fen?: string, more = {}) => C.start({ white: 'kc', fen, ...more });
+const walk = (from: string, to: string) => ({ k: 'move', from: sq(from), to: sq(to) });
+const erase = { k: 'hit', a: 'erase' }, epitaph = { k: 'hit', a: 'epitaph' }, go = { k: 'go' };
+
+test('King Crimson: in erased time the king walks as often as it likes, through anything, and takes nothing', () => {
+  let S = run(crimson(), erase);
+  expect(C.STANDS.kc.ms).toBe(10000);
+  expect(C.legal(S).every((m: any) => m.from === sq('e1') && !S.b[m.to])).toBe(true);
+  expect(() => run(S, walk('e1', 'e7'))).toThrow(); // occupied, and too far
+  for (const a of ['pierce', 'mist', 'epitaph']) expect(C.status(S, a)).toBe('erased');
+  S = run(S, walk('e1', 'e6'), walk('e6', 'a6'), walk('a6', 'a4'), walk('a4', 'e4'), walk('e4', 'd5'));
+  expect([S.t, S.b.filter(Boolean).length]).toEqual([1, 32]);
+  expect(() => run(S, walk('d5', 'e7'))).toThrow();
+  S = run(S, go);
+  expect([at(S, 'd5'), S.t, C.status(S, 'erase'), C.status(S, 'pierce')]).toEqual([6, 1, 'used', 'ready']);
+});
+
+test('King Crimson: the king is out of reach until the enemy has answered, and never stands next to the other king', () => {
+  let S = crimson('r3k3/8/8/8/8/8/7P/4K3 w - - 0 1');
+  const E = run(S, erase);
+  expect(C.legal(E).length).toBeGreaterThan(0);
+  S = run(E, walk('e1', 'a5'), go);
+  expect(C.inCheck(S)).toBe(false);
+  S = run(S, 'h2h3'); // it may stay under attack
+  expect([S.veil, C.inCheck(S, 1)]).toEqual([1, false]);
+  expect(C.legal(S).some((m: any) => m.to === sq('a5'))).toBe(false);
+  S = run(S, 'e8f8');
+  expect([S.veil, C.inCheck(S), S.cd[1].erase]).toEqual([0, true, 2]);
+  const N = run(crimson('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), erase, walk('e1', 'e6'));
+  expect(C.legal(N).some((m: any) => m.to === sq('f7'))).toBe(false);
+  expect(C.result(crimson(backRank))).toBeNull(); // erased time leads out of a mate
+});
+
+test('King Crimson: the hand reaches two squares, through other pieces, and the king stays', () => {
+  const S = crimson('4k3/8/8/2q5/4q3/3p4/3K4/8 w - - 0 1');
+  expect(C.aims(S, 'pierce').map(C.name).sort()).toEqual(['d3', 'e4']);
+  const N = run(S, 'pierce:e4');
+  expect([at(N, 'e4'), at(N, 'd2'), N.t]).toEqual([0, 6, 1]);
+  expect(C.aims(crimson('8/8/8/8/4k3/8/4K3/8 w - - 0 1'), 'pierce')).toEqual([]);
+});
+
+test('King Crimson: Epitaph takes both turns back and keeps the answer', () => {
+  const S0 = run(crimson(undefined, { black: 'world' }), epitaph);
+  let S = run(S0, 'e2e4', 'muda:e4', 'e7e5');
+  expect(S.vision.done).toBe(true);
+  const r = C.play(S, { k: 'rewind' }); S = r.S;
+  expect([S.b, S.t, S.cd, S.seen]).toEqual([S0.b, 1, S0.cd, S0.seen]);
+  expect(S.fate.reply.map((a: any) => a.k)).toEqual(['hit', 'move']);
+  expect([C.status(S, 'epitaph'), C.status(S, 'pierce')]).toEqual(['used', 'noTarget']);
+  expect(() => C.play(S, { k: 'rewind' })).toThrow();
+  expect(C.think(run(S, 'e2e4'), 'easy')).toEqual(S.fate.reply); // the same move, the same answer
+  S = run(S, 'd2d4');
+  expect([S.cd[1].epitaph, run(S, 'e7e5').fate]).toEqual([2, null]);
+});
+
+test('King Crimson: the mist hides nine squares for one enemy turn, and the computer does not look through it', () => {
+  const S = run(crimson('4k3/8/8/3q4/8/8/3Q4/4K3 w - - 0 1'), 'mist:d2');
+  expect([C.fogged(S, sq('d2'), -1), C.fogged(S, sq('d2'), 1), C.fogged(S, sq('a8'), -1)]).toEqual([true, false, false]);
+  const N = run(S, 'e1f1');
+  for (const level of ['easy', 'normal', 'medium']) expect(run(N, ...C.think(N, level, 60)).mist).toBeNull();
+});
+
+test('the computer plays King Crimson legally on every level', () => {
+  for (const level of ['easy', 'normal', 'medium', 'hard']) for (const black of ['world', 'd4c', 'kc']) {
+    let S = crimson(undefined, { black, cooldown: level !== 'normal' });
+    for (let i = 0; i < 16 && !C.result(S); i++) { const t = S.t; S = run(S, ...C.think(S, level, 60)); if (S.vision?.done) S = C.play(S, { k: 'rewind' }).S; else if (!C.result(S)) expect(S.t).toBe(-t); }
   }
 }, 60_000);
 
