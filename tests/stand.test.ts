@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import { expect, test } from 'vitest';
 import {
   attackers, copySquares, erasable, playToken, readBoard, readStandPgn, replayStand, rescues, rollLoveTrain,
-  standOutcome, startState, statusOf, teleports, turnOfFen, valentinePawns, writeStandPgn, type StandState,
+  standOutcome, startState, statusOf, strikeSquares, teleports, turnOfFen, valentinePawns, writeStandPgn, type StandState,
 } from '../supabase/functions/game/stand.ts';
 
 const at = (fen: string) => startState(fen);
@@ -140,12 +140,141 @@ test('random games: positions stay legal, games end, and replay and text agree',
 }, 40_000);
 
 test('a side without a stand has no abilities, and mate against it is final', () => {
-  const s = startState(undefined, 'b');
+  const s = startState(undefined, { w: null, b: 'd4c' });
   expect(statusOf(s, 'bw')).toBe('noStand');
   expect(() => playToken(s, 'DE:d8')).toThrow();
   const tokens = ['f3', 'e5', 'g4', 'Qh4'];
   expect(standOutcome(run(s, ...tokens))).toEqual({ result: '0-1', reason: 'checkmate' });
-  const pgn = writeStandPgn(tokens, {}, 'b');
+  const pgn = writeStandPgn(tokens, {}, { w: null, b: 'd4c' });
   expect(pgn).toContain('[WhiteStand "-"]');
-  expect(readStandPgn(pgn)?.stands).toBe('b');
+  expect(readStandPgn(pgn)?.setup).toEqual({ w: null, b: 'd4c' });
 });
+
+const TW = { w: 'tw', b: 'tw' } as const;
+const tw = (fen?: string) => startState(fen, TW);
+
+test('The World: a blow removes one enemy piece, spends the turn, waits two own turns', () => {
+  for (const a of ['MB', 'KN'] as const) {
+    let s = run(tw(), `${a}:d8`);
+    expect(board(s)).toBe('rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+    expect(turnOfFen(s.fen)).toBe('b');
+    s = run(s, 'a6', 'a3', 'a5');
+    expect(() => playToken(s, `${a}:c8`)).toThrow();
+    s = run(s, 'a4', 'b6');
+    expect(statusOf(s, a.toLowerCase() as 'mb')).toBe('ready');
+    expect(() => playToken(tw(), `${a}:e8`)).toThrow();
+    expect(() => playToken(tw(), `${a}:a2`)).toThrow();
+    expect(() => playToken(tw(), `${a}:e5`)).toThrow();
+  }
+});
+
+test('The World: no attack reaches a king or leaves its own king in check', () => {
+  for (const a of ['mb', 'kn', 'dp', 'rr'] as const) {
+    const s = tw('4r1k1/8/8/8/4n3/8/8/4K3 w - - 0 1'); // the knight shields White from the rook
+    for (const sq of strikeSquares(s, a)) {
+      const after = run(s, `${a.toUpperCase()}:${sq}`);
+      expect(board(after)).toContain('k');
+      const b = readBoard(after.fen);
+      expect(attackers(b, b.indexOf('K'), 'b')).toEqual([]);
+    }
+    if (a !== 'rr') expect(strikeSquares(s, a)).not.toContain('e4');
+  }
+  expect(statusOf(tw('6k1/8/8/8/8/8/8/K7 w - - 0 1'), 'mb')).toBe('noTarget');
+});
+
+test('Donut Punch: only the first piece in line with the king', () => {
+  const s = tw('4k3/8/8/q7/8/n7/3P4/r3K2r w - - 0 1');
+  expect(strikeSquares(tw('7k/8/8/8/8/n7/8/2n1K2P w - - 0 1'), 'dp')).toEqual(['c1']);
+  expect(strikeSquares(s, 'dp')).not.toContain('a5'); // behind a pawn
+});
+
+test('Road Roller: clears enemies in 3×3; a king there survives but may not castle', () => {
+  const s = run(tw(), 'RR:d7');
+  expect(board(s)).toBe('rn2kbnr/pp3ppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+  expect(s.fen.split(' ')[2]).toBe('KQ');
+  expect(replayStand(['RR:d7'], tw()).plies[0].hits).toHaveLength(5);
+  expect(() => playToken(tw(), 'RR:d4')).toThrow();
+  const own = run(tw('4k3/8/8/8/3pP3/8/8/4K3 w - - 0 1'), 'RR:d4');
+  expect(board(own)).toBe('4k3/8/8/8/4P3/8/8/4K3');
+});
+
+test('Time Stop: three moves, attacks wait, and everything lands together', () => {
+  let s = run(tw(), 'ZW', 'e4', 'KN:d8', 'MB:a8');
+  expect(turnOfFen(s.fen)).toBe('w');
+  expect(board(s)).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
+  expect(() => playToken(s, 'KN:c8')).toThrow();
+  expect(() => playToken(s, 'ZW')).toThrow();
+  expect(standOutcome(s)).toBeNull();
+  s = run(s, 'Qf3', 'Bc4');
+  expect(() => playToken(s, 'a3')).toThrow();
+  const end = playToken(s, 'ZE');
+  expect(end.ply.hits?.map((h) => h.square)).toEqual(['d8', 'a8']);
+  expect(board(end.state)).toBe('1nb1kbnr/pppppppp/8/8/2B1P3/5Q2/PPPP1PPP/RNB1K1NR');
+  expect(end.state.fen.split(' ').slice(1).join(' ')).toBe('b KQk - 0 1');
+  expect([end.state.sides.w.cd.zw, end.state.sides.w.cd.kn]).toEqual([4, 2]);
+});
+
+test('Time Stop: doing nothing keeps the turn; the enemy king is never taken', () => {
+  const s = run(tw(), 'ZW', 'ZE');
+  expect(turnOfFen(s.fen)).toBe('w');
+  expect(s.fen).toBe(startState().fen);
+  expect(statusOf(s, 'zw')).toBe('cooldown');
+  const check = run(tw('4k3/8/8/8/8/8/8/K3R2Q w - - 0 1'), 'ZW', 'Qh5');
+  expect(() => playToken(check, 'Qxe8')).toThrow();
+  expect(() => playToken(check, 'Rxe8')).toThrow();
+});
+
+test('Time Stop: a way out of check, but not of mate', () => {
+  const s = run(tw('4r1k1/8/8/8/8/8/8/4K3 w - - 0 1'), 'ZW', 'MB:e8', 'ZE');
+  expect(board(s)).toBe('6k1/8/8/8/8/8/8/4K3');
+  const mate = run(tw(), 'f3', 'e5', 'g4', 'Qh4');
+  expect(statusOf(mate, 'zw')).toBe('mated');
+  expect(standOutcome(mate)).toEqual({ result: '0-1', reason: 'checkmate' });
+});
+
+test('sandbox removes the waiting, and the text format keeps the set-up', () => {
+  const setup = { w: 'tw', b: null, sandbox: true } as const;
+  const tokens = ['ZW', 'MB:d8', 'MB:a8', 'e4', 'ZE', 'a6', 'KN:h8', 'a5', 'KN:g8', 'h6', 'ZW', 'd4', 'ZE'];
+  const s = replayStand(tokens, startState(undefined, setup)).state;
+  expect(statusOf(run(s, 'h5'), 'zw')).toBe('ready');
+  const text = writeStandPgn(tokens, {}, setup);
+  expect(readStandPgn(text)).toMatchObject({ tokens, setup });
+  expect(text).toContain('[WhiteStand "The World"]');
+});
+
+test('random games of The World against D4C stay legal', () => {
+  for (let seed = 1; seed <= 14; seed++) {
+    const random = rng(seed);
+    const pick = <T>(l: T[]) => l[Math.floor(random() * l.length)];
+    const setup = seed % 3 ? { w: 'tw', b: 'd4c' } as const : TW;
+    let s = startState(undefined, setup);
+    const tokens: string[] = [];
+    for (let n = 0; n < 400; n++) {
+      const over = standOutcome(s);
+      if (over && over !== 'rescue') break;
+      const options = over ? [] : new Chess(s.fen, { skipValidation: true }).moves({ verbose: true }).filter((m) => m.captured !== 'k').map((m) => m.san);
+      let list = options.length ? [pick(options)] : [];
+      for (const a of ['mb', 'kn', 'dp', 'rr'] as const) if (random() < 0.4 && statusOf(s, a) === 'ready') list.push(`${a.toUpperCase()}:${pick(strikeSquares(s, a))}`);
+      if (random() < 0.4 && statusOf(s, 'zw') === 'ready') list.push('ZW');
+      if (statusOf(s, 'de') === 'ready') list.push(`DE:${pick(erasable(s))}`);
+      if (statusOf(s, 'nv') === 'ready') list = [`NV:${pick(valentinePawns(s))}`];
+      if (statusOf(s, 'lt') === 'ready') list.push(rollLoveTrain(s, random)!);
+      if (s.stop && random() < 0.3) list = ['ZE'];
+      const wasStopped = !!s.stop;
+      let r;
+      try { r = playToken(s, pick(list)); } catch (e) {
+        // In stopped time a move may be refused (no moves left, or it would expose the king later).
+        if (!wasStopped) throw e;
+        r = playToken(s, 'ZE');
+      }
+      const mover = turnOfFen(s.fen);
+      s = r.state;
+      tokens.push(r.ply.token);
+      const b = readBoard(s.fen);
+      expect([b.filter((p) => p === 'K').length, b.filter((p) => p === 'k').length]).toEqual([1, 1]);
+      if (!s.stop && turnOfFen(s.fen) !== mover) expect(attackers(b, b.indexOf(mover === 'w' ? 'K' : 'k'), mover === 'w' ? 'b' : 'w')).toEqual([]);
+    }
+    expect(replayStand(tokens, startState(undefined, setup)).state).toEqual(s);
+    if (!s.stop) expect(readStandPgn(writeStandPgn(tokens, {}, setup))).toMatchObject({ tokens, setup });
+  }
+}, 40_000);

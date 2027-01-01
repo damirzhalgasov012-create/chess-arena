@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { createClient } from '@supabase/supabase-js';
 import { type Color, type Outcome, other, outcomeOf, timeoutOutcome, winFor } from './rules.ts';
 import {
-  isFast, mateOutcome, pauseFor, playToken, replayStand, rollLoveTrain, standOutcome, turnOfFen, writeStandPgn,
+  isFast, mateOutcome, parseSetup, pauseFor, playToken, replayStand, rollLoveTrain, standOutcome, START, startState, STOP_MS, turnOfFen, writeStandPgn,
 } from './stand.ts';
 
 const cors = {
@@ -21,6 +21,8 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 });
 
 const ACTIONS = ['move', 'resign', 'offer_draw', 'accept_draw', 'decline_draw', 'claim_timeout', 'accept_mate'];
+/** Extra time for a last action in stopped time to travel over the network. */
+const STOP_GRACE_MS = 1500;
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -41,7 +43,9 @@ Deno.serve(async (req: Request) => {
     if (g.status !== 'active') return fail('game_over', 409);
 
     const chess = new Chess();
-    let stand = g.stand ? replayStand(g.moves).state : null;
+    const setup = parseSetup(g.stand ?? '');
+    const played = g.stand ? replayStand(g.moves, startState(START, setup)) : null;
+    let stand = played?.state ?? null;
     let moves: string[] = g.moves;
     if (!stand) for (const san of g.moves) chess.move(san);
     const turn = stand ? turnOfFen(stand.fen) : chess.turn() as Color;
@@ -62,7 +66,7 @@ Deno.serve(async (req: Request) => {
       const { data: ok, error } = await db.rpc('finish_game', {
         p_id: g.id, p_version: g.version, p_moves: moves,
         p_white_ms: Math.round(clock.w), p_black_ms: Math.round(clock.b),
-        p_result: o.result, p_reason: o.reason, p_pgn: stand ? writeStandPgn(moves, headers) : chess.pgn(),
+        p_result: o.result, p_reason: o.reason, p_pgn: stand ? writeStandPgn(moves, headers, setup) : chess.pgn(),
       });
       if (error) throw error;
       return ok ? json({ ok: true }) : fail('conflict', 409);
@@ -74,8 +78,25 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       return data?.length ? json({ ok: true }) : fail('conflict', 409);
     };
+    const playStand = async (token: string) => {
+      const { state, ply } = playToken(stand!, token);
+      stand = state;
+      moves = [...moves, ply.token];
+      const pause = pauseFor(ply, isFast(g.time_control));
+      // The New Valentine and stopped time leave the turn with the same player: no increment.
+      const handsOver = turnOfFen(state.fen) !== turn;
+      if (handsOver) clock[turn] += g.increment_ms;
+      const over = standOutcome(state);
+      if (over && over !== 'rescue') return await finish(over);
+      const from = !state.stop ? now : ply.ability === 'zw' ? now + STOP_MS : Math.max(now, Date.parse(g.last_move_at));
+      return await update({
+        moves, white_ms: Math.round(clock.w), black_ms: Math.round(clock.b),
+        last_move_at: new Date(from + pause).toISOString(),
+        draw_offer: handsOver && g.draw_offer !== turn ? null : g.draw_offer,
+      });
+    };
     // Before both sides have moved, leaving a game does not count.
-    const early = g.moves.length < 2;
+    const early = played ? new Set(played.plies.map((p) => p.color)).size < 2 : g.moves.length < 2;
     const aborted: Outcome = { result: '*', reason: 'aborted' };
 
     // A flag that has already fallen beats whatever was requested.
@@ -86,40 +107,41 @@ Deno.serve(async (req: Request) => {
       return await finish(mateOutcome(stand));
     }
 
+    // While time is stopped, last_move_at lies ahead: it is the moment time starts again, and
+    // no clock runs before it. Whoever writes first after that moment starts time again.
+    const stopEnds = Date.parse(g.last_move_at);
+    if (stand?.stop && ((action === 'claim_timeout' && now >= stopEnds) || (action === 'move' && now > stopEnds + STOP_GRACE_MS))) {
+      return await playStand('ZE');
+    }
+
     switch (action) {
       case 'move': {
         if (turn !== me) return fail('not_your_turn', 409);
         if (ply !== g.moves.length) return fail('conflict', 409);
-        let over: Outcome | null;
-        let pause = 0;
-        let bonus = g.increment_ms;
-        try {
-          if (stand) {
-            // Love Train's random results are rolled here, never by the player.
-            const token = String(move).startsWith('LT') ? rollLoveTrain(stand) : String(move);
-            if (!token) return fail('illegal_move', 422);
-            const played = playToken(stand, token);
-            stand = played.state;
-            moves = [...moves, played.ply.token];
-            const result = standOutcome(stand);
-            over = result === 'rescue' ? null : result;
-            pause = pauseFor(played.ply.ability, isFast(g.time_control));
-            if (played.ply.ability === 'nv') bonus = 0; // the same player still has to move
-          } else {
-            chess.move(move);
-            moves = chess.history();
-            over = outcomeOf(chess as Parameters<typeof outcomeOf>[0]);
+        if (stand) {
+          // Love Train's random results are rolled here, never by the player.
+          const token = String(move).startsWith('LT') ? rollLoveTrain(stand) : String(move);
+          try {
+            playToken(stand, token!);
+          } catch {
+            return fail('illegal_move', 422);
           }
+          return await playStand(token!);
+        }
+        try {
+          chess.move(move);
         } catch {
           return fail('illegal_move', 422);
         }
-        clock[me] += bonus;
+        moves = chess.history();
+        const over = outcomeOf(chess as Parameters<typeof outcomeOf>[0]);
+        clock[me] += g.increment_ms;
         if (over) return await finish(over);
         return await update({
           moves,
           white_ms: Math.round(clock.w),
           black_ms: Math.round(clock.b),
-          last_move_at: new Date(now + pause).toISOString(),
+          last_move_at: new Date(now).toISOString(),
           // Moving declines the opponent's offer; your own stays open.
           draw_offer: g.draw_offer === me ? me : null,
         });

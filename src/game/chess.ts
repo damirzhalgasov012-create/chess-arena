@@ -15,9 +15,12 @@ export function replay(sans: string[]): { chess: Chess; moves: Move[] } {
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /** Pieces each side has taken, plus the material balance (positive = White ahead). */
-export function captured(moves: { color: Color; captured?: string }[], fen: string) {
+export function captured(moves: { color: Color; captured?: string; hits?: { piece: string }[] }[], fen: string) {
   const taken: Record<Color, string[]> = { w: [], b: [] };
-  for (const m of moves) if (m.captured) taken[m.color].push(m.captured);
+  for (const m of moves) {
+    if (m.hits) taken[m.color].push(...m.hits.map((h) => h.piece.toLowerCase()));
+    else if (m.captured) taken[m.color].push(m.captured);
+  }
   for (const c of ['w', 'b'] as const) taken[c].sort((a, b) => VALUE[a] - VALUE[b]);
   let balance = 0;
   for (const ch of fen.split(' ')[0]) {

@@ -4,7 +4,7 @@ import { type Color, type MoveInput, type Outcome, other, outcomeOf, replay, tim
 export interface Rules {
   fen(sans: string[]): string;
   /** Throws on an illegal move. `pause`: ms the clocks wait; `bonus`: the move earns its increment. */
-  play(sans: string[], move: MoveInput | string): { sans: string[]; outcome: Outcome | null; pause: number; bonus: boolean };
+  play(sans: string[], move: MoveInput | string): { sans: string[]; outcome: Outcome | null; pause: number; bonus: boolean; /** Time is stopped: for how many ms from now, or still. */ stop?: number | 'goesOn' };
 }
 export const classicRules: Rules = {
   fen: (sans) => replay(sans).chess.fen(),
@@ -26,6 +26,8 @@ export interface LocalState {
   since: number | null;
   /** Clocks as each ply was played, before its increment, so undo can restore them. */
   log: Clocks[];
+  /** While time is stopped in a Stand Battle: when it starts again. No clock runs before that. */
+  stopEnds?: number;
   outcome: Outcome | null;
 }
 
@@ -74,7 +76,7 @@ export const createReducer = (rules: Rules) => (s: LocalState, a: LocalAction): 
       const keep = s.sans.length - plies;
       return {
         ...s, sans: s.sans.slice(0, keep), ms: s.log[keep], log: s.log.slice(0, keep),
-        since: s.timed && keep > 0 ? a.now : null,
+        since: s.timed && keep > 0 ? a.now : null, stopEnds: undefined,
       };
     }
     case 'move': {
@@ -84,13 +86,14 @@ export const createReducer = (rules: Rules) => (s: LocalState, a: LocalAction): 
       } catch {
         return s;
       }
-      const { sans, outcome, pause } = played;
+      const { sans, outcome, pause, stop } = played;
+      const stopEnds = !stop ? undefined : pause + (stop === 'goesOn' ? s.stopEnds ?? a.now : a.now + stop);
       // The clock starts with White's first move, which earns no increment.
       const bonus = s.timed && s.since !== null && played.bonus ? s.incMs : 0;
       return {
         ...s, sans, log: [...s.log, ms],
         ms: { ...ms, [turn]: ms[turn] + bonus },
-        since: s.timed && !outcome ? a.now + pause : null, outcome,
+        since: s.timed && !outcome ? stopEnds ?? a.now + pause : null, outcome, stopEnds,
       };
     }
   }

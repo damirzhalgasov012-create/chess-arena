@@ -6,14 +6,14 @@ import { ExportPgn, ImportPgn } from '../components/PgnModal.tsx';
 import { captured, type Color, other } from '../game/chess.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
-import { ABILITY_NAME, replayStand, START, startState } from './game.ts';
-import { StandFx, useStandFx } from './StandFx.tsx';
+import { ABILITY_NAME, replayStand, type Setup, START, startState } from './game.ts';
+import { StandLayer, useStandFx } from './StandFx.tsx';
 
 /** Step-by-step replay of a Stand Battle. Stockfish can't grade abilities, so there are no marks. */
-export function StandReview({ game, pgn }: { game: { headers: Record<string, string>; tokens: string[]; stands: string }; pgn: string }) {
+export function StandReview({ game, pgn }: { game: { headers: Record<string, string>; tokens: string[]; setup: Setup }; pgn: string }) {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const { plies } = useMemo(() => replayStand(game.tokens, startState(START, game.stands)), [game]);
+  const { plies } = useMemo(() => replayStand(game.tokens, startState(START, game.setup)), [game]);
   const [index, setIndex] = useState(0);
   const [side, setSide] = useState<Color>('w');
   const [dialog, setDialog] = useState<'export' | 'import' | null>(null);
@@ -35,8 +35,8 @@ export function StandReview({ game, pgn }: { game: { headers: Record<string, str
     <main className="game stand-mode">
       <div className="board-col">
         {bar(other(side))}
-        <Board fen={fx.fen ?? fen} orientation={side} lastMove={ply} marks={fx.playing ? [] : ply?.copies} still={!!fx.playing}>
-          {fx.playing && <StandFx fx={fx.playing} orientation={side} />}
+        <Board fen={fx.fen ?? fen} orientation={side} lastMove={ply} stopped={!!ply?.stop} marks={fx.playing ? [] : ply?.copies} still={!!fx.playing}>
+          <StandLayer fx={fx.playing} ply={ply} orientation={side} />
         </Board>
         {bar(side)}
       </div>

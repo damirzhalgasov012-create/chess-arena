@@ -7,7 +7,7 @@ import { captured, type Color, type MoveInput, type Outcome } from '../game/ches
 import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
 import type { Ply } from '../stand/game.ts';
-import { StandFx, useStandFx } from '../stand/StandFx.tsx';
+import { StandLayer, useStandFx } from '../stand/StandFx.tsx';
 import { StandPanel, type StandProps, useAbilityChoice } from '../stand/StandPanel.tsx';
 import { Board } from './Board.tsx';
 import { type ClockInfo, EvalBar, MoveList, type PlayerInfo, PlayerBar, StepButtons, useArrowKeys } from './GameParts.tsx';
@@ -94,14 +94,14 @@ export function GameView(p: GameViewProps) {
   const review = () => navigate('/review', { state: { pgn: p.pgn() } });
 
   return (
-    <main className={`game ${p.stand ? 'stand-mode' : ''}`}>
+    <main className={`game ${p.stand ? 'stand-mode' : ''} ${p.stand && p.stand.state.sides[p.me ?? p.stand.side].stand === 'tw' ? 'tw' : ''}`}>
       {showEval && <EvalBar value={value} orientation={orientation} />}
       <div className="board-col">
         {bar(orientation === 'w' ? 'b' : 'w')}
         <Board fen={fx.fen ?? fen} orientation={orientation} lastMove={moves[index - 1]}
           canMove={(c) => !outcome && !busy && index === max && p.canMove(c)} onMove={p.onMove}
-          pick={abilities.pick} marks={busy ? [] : moves[index - 1]?.copies} still={busy}>
-          {fx.playing && <StandFx fx={fx.playing} orientation={orientation} />}
+          pick={abilities.pick} marks={busy ? [] : moves[index - 1]?.copies} still={busy} stopped={!!moves[index - 1]?.stop}>
+          <StandLayer fx={fx.playing} ply={moves[index - 1]} orientation={orientation} />
         </Board>
         {bar(orientation)}
       </div>

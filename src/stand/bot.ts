@@ -4,8 +4,8 @@ import { Chess } from 'chess.js';
 import type { Engine, LevelId, Score } from '../engine/engine.ts';
 import { type Color, other } from '../game/chess.ts';
 import {
-  attackers, colorOf, copySquares, erasable, playToken, readBoard, rollLoveTrain, standOutcome,
-  statusOf, type StandState, teleports, turnOfFen, valentinePawns, writeBoard,
+  attackers, type Attack, colorOf, copySquares, erasable, playToken, readBoard, rollLoveTrain, standOutcome,
+  statusOf, type StandState, strikeSquares, struck, teleports, turnOfFen, valentinePawns, writeBoard,
 } from './game.ts';
 
 /** How often each level thinks about its stand at all. */
@@ -32,6 +32,41 @@ function glance(fen: string, me: Color): number {
   });
   return total - loss + threat * 0.3;
 }
+
+const worthOf = (s: StandState, me: Color) => {
+  const over = standOutcome(s);
+  return glance(s.fen, me) + (over === 'rescue' ? 4 : over ? (over.result === '1/2-1/2' ? -9 : 1000) : 0);
+};
+/** The most valuable places to aim a blow of The World. */
+function targets(s: StandState, a: Attack): string[] {
+  const b = readBoard(s.fen);
+  const me = turnOfFen(s.fen);
+  const waiting = new Set(s.stop?.queue.flatMap((q) => struck(b, q.ability, q.square, me)));
+  const value = (sq: string) => struck(b, a, sq, me).reduce((n, x) => n + (waiting.has(x) ? 0 : worth(b[SQUARES.indexOf(x)]!)), 0);
+  return strikeSquares(s, a).map((sq) => ({ sq, v: value(sq) })).sort((x, y) => y.v - x.v).slice(0, 4).map((x) => x.sq);
+}
+/** What to do next while time is stopped: whatever leaves the best board when it starts again. */
+export function stoppedToken(s: StandState): string {
+  const me = turnOfFen(s.fen);
+  const outcome = (token: string) => {
+    try {
+      return { token, value: worthOf(playToken(playToken(s, token).state, 'ZE').state, me) };
+    } catch { return { token, value: -Infinity }; }
+  };
+  const options = (['dp', 'kn', 'mb', 'rr'] as const)
+    .filter((a) => statusOf(s, a) === 'ready' && !s.stop!.queue.some((q) => q.ability === a))
+    .flatMap((a) => targets(s, a).slice(0, 2).map((sq) => outcome(`${a.toUpperCase()}:${sq}`)));
+  // Blows first, so that the moves can then make use of the open lines.
+  const strike = options.sort((x, y) => y.value - x.value)[0];
+  const now = s.stop!.acted ? outcomeNow(s, me) : -Infinity;
+  if (strike && strike.value > now + 0.4) return strike.token;
+  if (!s.stop!.moves) return 'ZE';
+  const moves = new Chess(s.fen, { skipValidation: true }).moves({ verbose: true }).filter((m) => m.captured !== 'k')
+    .map((m) => ({ m, v: glance(m.after, me) })).sort((x, y) => y.v - x.v).slice(0, 10).map(({ m }) => outcome(m.san));
+  const move = moves.sort((x, y) => y.value - x.value)[0];
+  return move && move.value > now + 0.4 ? move.token : 'ZE';
+}
+const outcomeNow = (s: StandState, me: Color) => worthOf(playToken(s, 'ZE').state, me);
 
 interface Idea { token: string; cost: number; state: StandState; quick: number }
 
@@ -60,6 +95,20 @@ function ideas(s: StandState): Idea[] {
       return { t: `${copy ? 'PS' : 'BW'}:${sq}${to}${promotes ? '=Q' : ''}`, v: glance(writeBoard(b), me) + (attackers(b, king, me).length ? 1.5 : 0) };
     });
   }).sort((a, b) => b.v - a.v).slice(0, 8).map((x) => x.t);
+  // Equal blows: the donut punch goes first, because it can be aimed at the fewest pieces.
+  for (const a of ['dp', 'kn', 'mb', 'rr'] as const) {
+    if (statusOf(s, a) === 'ready') add(targets(s, a).map((sq) => `${a.toUpperCase()}:${sq}`), () => (a === 'rr' ? 0.8 : 0.2));
+  }
+  if (statusOf(s, 'zw') === 'ready') {
+    // Play the whole of stopped time in our head and judge where it leads.
+    let state = playToken(s, 'ZW').state;
+    for (let i = 0; i < 9; i++) {
+      const token = stoppedToken(state);
+      state = playToken(state, token).state;
+      if (token === 'ZE') break;
+    }
+    if (!state.stop && turnOfFen(state.fen) !== me) out.push({ token: 'ZW', state, cost: 2, quick: worthOf(state, me) - 2 });
+  }
   const mine = SQUARES.filter((_, i) => board[i] && colorOf(board[i]!) === me);
   const checked = attackers(board, board.indexOf(me === 'w' ? 'K' : 'k'), other(me)).length > 0;
 
@@ -110,6 +159,7 @@ interface Choice { move: string | { from: string; to: string; promotion?: string
 
 /** Next token for the side to move, or null if the search was cancelled or mate stands. */
 export async function botToken(engine: Engine, s: StandState, level: { id: LevelId; depth: number }, budget: number): Promise<Choice | null> {
+  if (s.stop) return { move: stoppedToken(s), score: 0 };
   const me = turnOfFen(s.fen);
   const judge = async (st: StandState) => {
     const over = standOutcome(st);

@@ -1,9 +1,10 @@
 // Turns an ability into a timed script. Times are those of the full version, in ms.
-import { type Ability, patchFen, pieceAt, type Ply } from './game.ts';
+import { type Ability, fxLength, patchFen, pieceAt, type Ply } from './game.ts';
+import { HIT } from './worldFx.ts';
 
 const [VIOLET, PALE, SPARK, GOLD, SUN] = ['#8060FF', '#C7B5FF', '#F0E9FF', '#F5C542', '#FFE7A0'];
 
-export interface Ghost { piece: string; square: string; start: number; end: number; kind: 'in' | 'out' | 'glow' | 'left' | 'right' | 'stay' }
+export interface Ghost { piece: string; square: string; start: number; end: number; kind: 'in' | 'out' | 'glow' | 'left' | 'right' | 'shake' | 'fly' | 'crush' | 'rise' | 'fall' }
 export interface Burst { at: number; square: string; count: number; color: string; inward?: boolean }
 export interface Script {
   frames: { at: number; fen: string }[];
@@ -17,12 +18,60 @@ export interface Script {
   kingLeaves?: number;
 }
 
+/** The World: the canvas draws the blows; this moves the pieces they land on. */
+function worldScript(p: Ply): Script {
+  const { from, before, after } = p;
+  const king = pieceAt(before, p.king!)!;
+  const held = !!p.stop;
+  const hits = p.hits ?? [];
+  const gone = (list: typeof hits) => Object.fromEntries(list.map((h) => [h.square, null]));
+  const base: Script = { frames: [], portals: [], ghosts: [], bursts: [{ at: 0, square: p.king!, count: 10, color: GOLD }] };
+  const target = pieceAt(before, from);
+  const end = fxLength(p);
+  if (p.ability === 'mb') {
+    const land = held ? 1100 : HIT.mb;
+    base.frames.push({ at: 400, fen: patchFen(before, { [from]: null }) }, { at: held ? land : land + 60, fen: after });
+    base.ghosts.push({ piece: target!, square: from, start: 400, end: land, kind: 'shake' });
+    if (!held) base.ghosts.push({ piece: target!, square: from, start: land, end: land + 300, kind: 'out' });
+    if (!held) base.bursts.push({ at: land, square: from, count: 26, color: SUN });
+  } else if (p.ability === 'kn' && !held) {
+    base.frames.push({ at: HIT.kn, fen: after });
+    base.ghosts.push({ piece: target!, square: from, start: HIT.kn, end: HIT.kn + 300, kind: 'out' });
+    base.bursts.push({ at: HIT.kn, square: from, count: 24, color: '#DCE4EE' });
+  } else if (p.ability === 'dp' && !held) {
+    base.frames.push({ at: HIT.dp + 100, fen: after });
+    base.ghosts.push({ piece: target!, square: from, start: HIT.dp + 100, end: HIT.dp + 700, kind: 'fly' });
+    base.bursts.push({ at: HIT.dp, square: from, count: 16, color: '#FF5A4D' });
+  } else if (p.ability === 'rr') {
+    const down = held ? 1250 : HIT.rrEnd + 150;
+    const flat = gone(hits);
+    base.frames.push({ at: 150, fen: patchFen(before, { [p.king!]: null }) });
+    if (!held) base.frames.push({ at: HIT.rr, fen: patchFen(before, { ...flat, [p.king!]: null }) });
+    base.frames.push({ at: down + 350, fen: after });
+    base.kingLeaves = 150;
+    base.ghosts.push({ piece: king, square: p.king!, start: 150, end: 650, kind: 'rise' }, { piece: king, square: p.king!, start: down, end: down + 350, kind: 'fall' },
+      ...hits.map((h) => ({ piece: h.piece, square: h.square, start: HIT.rr, end: HIT.rrEnd, kind: 'crush' as const })));
+    if (!held) base.bursts.push(...hits.map((h) => ({ at: HIT.rrEnd, square: h.square, count: 8, color: SUN })));
+  } else if (p.ability === 'ze' && hits.length) {
+    const early = hits.filter((h) => h.ability !== 'rr');
+    base.frames.push({ at: HIT.ze, fen: patchFen(before, gone(early)) }, { at: HIT.zeRoller, fen: after });
+    for (const h of hits) {
+      const at = h.ability === 'rr' ? HIT.zeRoller : HIT.ze;
+      base.ghosts.push({ piece: h.piece, square: h.square, start: at, end: at + (h.ability === 'dp' ? 600 : 300), kind: h.ability === 'dp' ? 'fly' : 'out' });
+      base.bursts.push({ at, square: h.square, count: h.ability === 'rr' ? 8 : 18, color: SUN });
+    }
+  }
+  if (!base.frames.length) base.frames.push({ at: Math.min(300, end / 2), fen: after });
+  return base;
+}
+
 export function scriptFor(p: Ply): Script {
+  if ((['zw', 'mb', 'kn', 'dp', 'rr', 'ze'] as Ability[]).includes(p.ability!)) return worldScript(p);
   const { from, to, before, after } = p;
   const piece = p.piece!;
   const king = pieceAt(before, p.king!)!;
   const arrived = pieceAt(after, to) ?? piece;
-  const byAbility: Record<Ability, () => Script> = {
+  const byAbility: Record<'bw' | 'ps' | 'de' | 'nv' | 'lt', () => Script> = {
     bw: () => ({
       frames: [{ at: 650, fen: patchFen(before, { [from]: null }) }, { at: 1300, fen: after }],
       portals: [{ square: from, start: 300, end: 1100 }, { square: to, start: 750, end: 1750 }],
@@ -85,5 +134,5 @@ export function scriptFor(p: Ply): Script {
       };
     },
   };
-  return byAbility[p.ability!]();
+  return byAbility[p.ability as 'bw']();
 }

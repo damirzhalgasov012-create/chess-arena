@@ -38,3 +38,20 @@ test('positions sent to the engine never have impossible material', () => {
   expect(trimmed(fen)).toBe('rnbqkbnr/1ppppppp/2q5/8/8/P3P3/1PPP1PPP/RNBQKBNR w KQkq - 1 3');
   expect(trimmed('rnbrkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 2')).toBe('rnbrkbnr/1ppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 2');
 });
+
+test('the computer plays The World: stops time, prepares attacks and lets it go again', async () => {
+  for (const setup of [{ w: 'tw', b: 'tw' }, { w: 'd4c', b: 'tw', sandbox: true }] as const) {
+    let s = startState(undefined, setup);
+    const used = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const over = standOutcome(s);
+      if (over && over !== 'rescue') break;
+      const r = await botToken(engine, s, { id: 'master', depth: 1 }, 100);
+      const { state, ply } = playToken(s, r!.move === 'LT' ? rollLoveTrain(s)! : r!.move);
+      if (ply.ability) used.add(ply.ability);
+      s = state;
+    }
+    expect(used.size).toBeGreaterThan(2);
+    expect(used.has('zw')).toBe(used.has('ze'));
+  }
+}, 40_000);

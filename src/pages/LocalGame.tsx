@@ -6,7 +6,7 @@ import type { PlayerInfo } from '../components/GameParts.tsx';
 import { Confirm, useToast } from '../components/ui.tsx';
 import { Engine, findLevel, type Score } from '../engine/engine.ts';
 import { buildPgn, type Color, type PgnInfo, other, replay } from '../game/chess.ts';
-import { freshState, LOCAL_KEY, type LocalConfig, newConfig, type SavedLocal } from '../game/localConfig.ts';
+import { freshState, LOCAL_KEY, type LocalConfig, newConfig, type SavedLocal, setupOf } from '../game/localConfig.ts';
 import { createReducer, type LocalState, opponentWins, remaining } from '../game/localGame.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
@@ -17,7 +17,8 @@ import { useAuth } from '../online/auth.tsx';
 /** Same-device and vs-computer games. The game survives a page reload. */
 export function LocalGamePage() {
   const passed = (useLocation().state as { config?: LocalConfig } | null)?.config;
-  const saved = load<SavedLocal>('session', LOCAL_KEY);
+  let saved = load<SavedLocal>('session', LOCAL_KEY);
+  if ((saved?.config.stand as unknown) === true) saved = null; // from before kings could have different stands
   const config = passed ?? saved?.config;
   if (!config) return <Navigate to="/" replace />;
   const state = saved?.config.id === config.id ? saved.state : freshState(config);
@@ -31,12 +32,11 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   const { settings } = useSettings();
   const { profile } = useAuth();
   const isStand = !!config.stand;
-  // The player always has a stand here; the computer only if it was given one.
-  const stands = !isStand ? null : config.mode === 'computer' && config.botStand === false ? config.human : 'wb';
+  const setup = useMemo(() => setupOf(config), [config]);
   const fast = isFast(config.time);
-  const reducer = useMemo(() => createReducer(rulesFor(stands, fast)), [stands, fast]);
+  const reducer = useMemo(() => createReducer(rulesFor(setup, fast)), [setup, fast]);
   const [state, dispatch] = useReducer(reducer, initial);
-  const { moves, turn, stand, rescue } = useMemo(() => playOut(state.sans, stands), [state.sans, stands]);
+  const { moves, turn, stand, rescue } = useMemo(() => playOut(state.sans, setup), [state.sans, setup]);
   const human = config.mode === 'computer' ? config.human : null;
   const isOver = !!state.outcome;
 
@@ -45,10 +45,18 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   // Flag exactly when the running clock hits zero.
   useEffect(() => {
     if (state.since === null) return;
-    const wait = remaining(state.ms[turn], state.since, Date.now());
+    // The clock may be waiting for an effect, or for time to start again.
+    const wait = remaining(state.ms[turn], state.since, Date.now()) + Math.max(0, state.since - Date.now());
     const timer = setTimeout(() => dispatch({ type: 'flag', now: Date.now() }), wait + 10);
     return () => clearTimeout(timer);
   }, [state.since, state.ms, turn]);
+
+  // Stopped time starts again by itself.
+  useEffect(() => {
+    if (!state.stopEnds || isOver) return;
+    const timer = setTimeout(() => dispatch({ type: 'move', move: 'ZE', now: Date.now() }), state.stopEnds - Date.now());
+    return () => clearTimeout(timer);
+  }, [state.stopEnds, isOver]);
 
   // Computer opponent
   const engine = useRef<Engine | null>(null);
@@ -63,7 +71,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
     if (!level || isOver || turn === human) return;
     let live = true;
     // Let the player's ability finish before answering it.
-    const started = Date.now() + pauseFor(moves.at(-1)?.ability, fast);
+    const started = Date.now() + pauseFor(moves.at(-1), fast);
     const left = state.timed ? remaining(state.ms[turn], state.since, started) : Infinity;
     const pause = Math.min(500, left / 40);
     if (stand) {
@@ -101,7 +109,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
   useEffect(() => {
     if (human || isOver) return;
     if (!settings.autoFlip) return setFacing('w');
-    const timer = setTimeout(() => setFacing(turn), 450 + pauseFor(moves.at(-1)?.ability, fast)); // let the move land first
+    const timer = setTimeout(() => setFacing(turn), 450 + pauseFor(moves.at(-1), fast)); // let the move land first
     return () => clearTimeout(timer);
   }, [turn, human, isOver, settings.autoFlip]);
 
@@ -122,14 +130,16 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
     }
     const you: PlayerInfo = { name: profile?.username ?? t('game.you'), avatar: profile?.avatar ?? 'wP-green' };
     const bot: PlayerInfo = {
-      name: t('computer.name', { level: t(`computer.levels.${config.level}`) }), avatar: 'bQ-blue',
+      name: t('computer.name', { level: t(`${config.stand ? 'stand' : 'computer'}.levels.${config.level}`) }), avatar: 'bQ-blue',
       note: !isOver && turn !== human ? t('computer.thinking') : undefined,
     };
     return human === 'w' ? { w: you, b: bot } : { w: bot, b: you };
   }, [config, profile, t, isOver, turn, human]);
 
   // Against the computer, undo goes back to the player's own last move.
-  const undoPlies = human ? moves.length - moves.findLastIndex((m) => m.color === human) : 1;
+  let keep = human ? moves.findLastIndex((m) => m.color === human) : moves.length - 1;
+  while (keep > 0 && moves[keep - 1].stop) keep--; // stopped time is taken back as a whole
+  const undoPlies = moves.length - keep;
 
   return (
     <>
@@ -137,9 +147,9 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
         moves={moves} players={players} me={human} outcome={state.outcome} allowEval={!isStand}
         clock={state.timed ? { ms: state.ms, since: state.since, active: turn } : null}
         orientation={flipped ? other(facing) : facing} onFlip={() => setFlipped(!flipped)}
-        canMove={(c) => c === turn && (!human || c === human)}
+        canMove={(c) => c === turn && stand?.stop?.moves !== 0 && (!human || c === human)}
         onMove={(move) => dispatch({ type: 'move', move, now: Date.now() })}
-        pgn={() => (stands === null ? buildPgn : (sans: string[], info: PgnInfo) => buildStandPgn(sans, info, stands))(state.sans, {
+        pgn={() => (!setup ? buildPgn : (sans: string[], info: PgnInfo) => buildStandPgn(sans, info, setup))(state.sans, {
           event: config.mode === 'computer' ? 'vs Computer' : 'Same device', white: players.w.name, black: players.b.name,
           timeControl: config.time === 'none' ? '-' : config.time, outcome: state.outcome,
         })}
@@ -149,7 +159,7 @@ function LocalGame({ config, initial }: { config: LocalConfig; initial: LocalSta
         onUndo={() => dispatch({ type: 'undo', plies: undoPlies, now: Date.now() })}
         canUndo={human ? moves.some((m) => m.color === human) : moves.length > 0}
         stand={stand ? {
-          state: stand, side: human ?? turn, canAct: !isOver && (!human || turn === human), fast,
+          state: stand, side: human ?? turn, canAct: !isOver && (!human || turn === human), fast, stopEnds: state.stopEnds,
           onAbility: (token) => {
             const move = token === 'LT' ? rollLoveTrain(stand) : token;
             if (move) dispatch({ type: 'move', move, now: Date.now() });
