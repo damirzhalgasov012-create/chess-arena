@@ -14,6 +14,7 @@ npm run build    # type-check + production build in dist/
 - `locales/` – `kk.json`, `ru.json`, `en.json`; a test fails if keys or placeholders differ
 - `src/pages`, `src/components` – screens and shared UI (`GameView` serves every game mode)
 - `src/game` – pure local game logic; `src/engine` – Stockfish wrapper, evaluation, grading
+- `public/stand/index.html` – Play with a Stand: the whole game in one self-contained file (its tests: `tests/stand-game.test.ts`)
 - `src/online` – auth, matchmaking, friend invites, requests to the server
 - `supabase/migrations` – tables, row-level security, matchmaking, Elo
 - `supabase/functions/game` – validates every online move, clock and result; `rules.ts` is shared with the browser
