@@ -8,7 +8,7 @@ const source = /<script id="engine">([\s\S]*?)<\/script>/.exec(html)![1];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const C: any = new Function(`${source}; return Core;`)();
 const sq = C.square;
-type State = { b: number[]; t: number; used: string[]; stop: { steps: number } | null; cd: Record<number, Record<string, number>>; vision?: any; fate?: any; mist?: any; seen?: any };
+type State = { b: number[]; t: number; used: string[]; stop: { steps: number } | null; cd: Record<number, Record<string, number>>; vision?: any; fate?: any; mist?: any; seen?: any; evo?: any; traps?: any; ice?: any };
 const world = (fen?: string, more = {}) => C.start({ white: 'world', fen, ...more });
 const star = (fen?: string, more = {}) => C.start({ white: 'star', fen, ...more });
 const names = (l: number[]) => l.map(C.name).sort();
@@ -339,6 +339,69 @@ test('the computer plays King Crimson legally on every level', () => {
     let S = crimson(undefined, { black, cooldown: level !== 'normal' });
     for (let i = 0; i < 16 && !C.result(S); i++) { const t = S.t; S = run(S, ...C.think(S, level, 60)); if (S.vision?.done) S = C.play(S, { k: 'rewind' }).S; else if (!C.result(S)) expect(S.t).toBe(-t); }
   }
+}, 60_000);
+
+const tusk = (fen?: string, grown = false, more = {}) => { const S = C.start({ white: 'tusk', fen, ...more }); if (grown) Object.assign(S.evo[1], { took: 3, check: true, knight: true }); return S; };
+
+test('Tusk: every act opens by its own condition, and abilities do not count as captures', () => {
+  const locked = (S: State) => C.STANDS.tusk.abilities.filter((a: string) => C.status(S, a, 1) === 'locked').join();
+  let S = tusk('4k3/8/8/p3p1n1/1P5b/2r5/8/2B1K3 w - - 0 1');
+  expect([C.stage(S, 1), locked(S)]).toEqual([1, 'hole,worm,spin,barrage']);
+  S = run(S, 'e1d2'); // out of check by the king itself
+  expect([C.stage(S, 1), locked(S)]).toEqual([3, 'hole,spin,barrage']);
+  const r = C.play(tusk('4k3/8/8/8/8/8/5N2/r3K3 w - - 0 1'), { k: 'move', from: sq('f2'), to: sq('d1') });
+  expect([C.stage(r.S, 1), r.ev.grown]).toEqual([4, { act: 4, open: ['worm', 'spin', 'barrage'] }]);
+  const N = run(tusk('4k3/8/8/4p3/8/8/8/4K3 w - - 0 1'), 'nail:e5');
+  expect([at(N, 'e5'), at(N, 'e1'), N.evo[1].took, N.t]).toEqual([0, 6, 0, 1]);
+  S = tusk('4k3/8/p7/1p6/2p5/3P4/8/4K3 w - - 0 1');
+  for (const m of ['d3c4', 'e8e7', 'c4b5', 'e7e8', 'b5a6']) S = run(S, m);
+  expect([C.stage(S, 1), S.evo[1].took]).toEqual([2, 3]);
+  expect(() => run(tusk('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), 'hole:e4')).toThrow();
+});
+
+test('Tusk: a hole swallows whoever stops on it within two turns, but not who passes or a king', () => {
+  const S = run(tusk('k7/3q4/8/8/8/8/8/4K3 w - - 0 1', true), 'hole:e6', 'e1f1');
+  const r = C.play(S, { k: 'move', from: sq('d7'), to: sq('e6') });
+  expect([at(r.S, 'e6'), r.ev.fell.length, r.S.traps.length]).toEqual([0, 1, 0]);
+  expect(at(run(S, 'd7g4'), 'g4')).toBe(-5); // flies over e6 and lands safely
+  const late = run(S, 'd7d8', 'f1g1', 'd8c8', 'g1f1');
+  expect([late.traps, at(run(late, 'c8e6'), 'e6')]).toEqual([[], -5]);
+  const K = run(tusk('8/4k3/8/8/8/8/8/4K3 w - - 0 1', true), 'hole:e6', 'e1f1', 'e7e6');
+  expect(at(K, 'e6')).toBe(-6);
+  expect(C.holes(tusk('4k3/8/8/4p3/8/8/8/4K3 w - - 0 1', true)).includes(sq('e5'))).toBe(false);
+});
+
+test('Tusk: the wormhole carries a piece or the king anywhere, never onto a king or into check', () => {
+  const S = tusk('4k3/8/8/3q4/8/8/8/R3K3 w - - 0 1', true);
+  expect(C.wormTo(S, sq('a1'))).toContain(sq('d5'));
+  expect(C.wormTo(S, sq('a1'))).not.toContain(sq('e8'));
+  expect(C.wormTo(S, sq('e1'))).not.toContain(sq('d1'));
+  const N = C.play(S, { k: 'hit', a: 'worm', from: sq('a1'), to: sq('d5') }).S;
+  expect([at(N, 'd5'), at(N, 'a1'), N.t]).toEqual([4, 0, 1]);
+});
+
+test('Tusk: the golden spin goes through everything and freezes the strongest neighbour for three turns', () => {
+  const S = tusk('4k3/8/3qr3/4p3/8/8/3P4/4K3 w - - 0 1', true);
+  const r = C.play(S, { k: 'hit', a: 'spin', sq: sq('e6') }); let N = r.S;
+  expect([at(N, 'e6'), at(N, 'e5'), C.name(r.ev.froze.sq)]).toEqual([0, -1, 'd6']);
+  for (const [w, b] of [['e1f1', 'e8f8'], ['f1e1', 'f8e8'], ['e1f1', 'e8f8']]) { N = run(N, w); expect(C.legal(N).some((m: any) => m.from === sq('d6'))).toBe(false); N = run(N, b); }
+  expect(C.legal(run(N, 'f1e1')).some((m: any) => m.from === sq('d6'))).toBe(true);
+  expect(C.aims(S, 'spin')).not.toContain(sq('e8'));
+});
+
+test('Tusk: Ora Ora takes a protected neighbour, and cooldown holds for two turns', () => {
+  const S = run(tusk('4k3/8/8/8/8/3p4/4r3/4K3 w - - 0 1', true), 'barrage:e2');
+  expect([at(S, 'e2'), at(S, 'e1')]).toEqual([0, 6]);
+  expect(run(S, 'e1f1').cd[1].barrage).toBe(2);
+});
+
+test('the computer plays Tusk legally on every level, and does not see the holes', () => {
+  for (const level of ['easy', 'normal', 'medium', 'hard']) for (const black of ['world', 'd4c', 'kc', 'tusk']) {
+    let S = tusk(undefined, level !== 'easy', { black, cooldown: level !== 'normal' });
+    for (let i = 0; i < 14 && !C.result(S); i++) { const t = S.t; S = run(S, ...C.think(S, level, 50)); if (S.vision?.done) S = C.play(S, { k: 'rewind' }).S; else if (!C.result(S)) expect(S.t).toBe(-t); }
+  }
+  const S = run(tusk('4k3/8/8/3p4/8/8/3P4/4K3 w - - 0 1', true), 'hole:e4', 'e1f1');
+  expect(C.think(S, 'medium', 50, () => 0.5)).toEqual(C.think({ ...S, traps: [] }, 'medium', 50, () => 0.5));
 }, 60_000);
 
 test('the review compares plain moves with plain moves and mentions a stronger ability', () => {
