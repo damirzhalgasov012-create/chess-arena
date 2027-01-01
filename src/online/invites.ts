@@ -3,12 +3,11 @@ import { supabase } from './supabase.ts';
 
 export interface InviteState {
   status: 'waiting' | 'started' | 'gone';
-  game_id?: string; time_control?: string; host?: string; avatar?: string; stand?: string | null; mine?: boolean;
-  /** The guest still has to choose a stand. */ choose?: boolean;
+  game_id?: string; time_control?: string; host?: string; avatar?: string; mine?: boolean;
 }
 
-export async function joinInvite(id: string, stand?: string): Promise<InviteState> {
-  const { data, error } = await supabase.rpc('join_invite', { p_id: id, ...(stand && { p_stand: stand }) });
+export async function joinInvite(id: string): Promise<InviteState> {
+  const { data, error } = await supabase.rpc('join_invite', { p_id: id });
   // A mangled link is simply an invite that doesn't exist.
   if (error?.code === '22P02') return { status: 'gone' };
   if (error) throw error;

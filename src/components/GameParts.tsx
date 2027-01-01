@@ -74,7 +74,7 @@ export function EvalBar({ value, orientation }: { value: LiveEval | null; orient
 }
 
 export function MoveList({ moves, index, onSelect, grades, scores }: {
-  moves: Pick<Move, 'san' | 'color' | 'before'>[]; index: number; onSelect: (ply: number) => void;
+  moves: Move[]; index: number; onSelect: (ply: number) => void;
   grades?: (Grade | undefined)[]; scores?: (string | undefined)[];
 }) {
   const { t } = useTranslation();
@@ -89,16 +89,13 @@ export function MoveList({ moves, index, onSelect, grades, scores }: {
     else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
   }, [index, moves.length]);
 
-  // Imported games may start with Black, and in Stand Battle a side can move twice in a row.
-  const rows: { n: string; w: number; b: number }[] = [];
-  moves.forEach((m, i) => {
-    const last = rows.at(-1);
-    if (m.color === 'w' || !last || last.b >= 0) rows.push({ n: m.before.split(' ')[5], w: -1, b: -1 });
-    rows.at(-1)![m.color] = i;
-  });
+  // Imported games may start mid-game or with Black to move.
+  const offset = moves[0]?.color === 'b' ? 1 : 0;
+  const firstNumber = moves[0] ? Number(moves[0].before.split(' ')[5]) : 1;
+  const rows = Math.ceil((moves.length + offset) / 2);
   const cell = (ply: number) => {
     const m = moves[ply];
-    if (!m) return <span className="ply">{ply === -1 ? '' : '…'}</span>;
+    if (!m) return <span className="ply">{ply < 0 ? '…' : ''}</span>;
     const grade = grades?.[ply];
     return (
       <button ref={ply + 1 === index ? current : undefined} className={`ply ${ply + 1 === index ? 'current' : ''}`} onClick={() => onSelect(ply + 1)}>
@@ -111,10 +108,10 @@ export function MoveList({ moves, index, onSelect, grades, scores }: {
   return (
     <div className="move-list" ref={list} aria-label={t('game.moves')}>
       {!moves.length && <p className="muted center">{t('game.noMoves')}</p>}
-      {rows.map((r, i) => (
+      {Array.from({ length: rows }, (_, i) => (
         <div className="move-row" key={i}>
-          <span className="num">{r.n}.</span>
-          {cell(r.w < 0 ? -2 : r.w)}{cell(r.b)}
+          <span className="num">{firstNumber + i}.</span>
+          {cell(i * 2 - offset)}{cell(i * 2 + 1 - offset)}
         </div>
       ))}
     </div>

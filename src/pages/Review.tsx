@@ -12,8 +12,6 @@ import { captured, type Color, other, type ParsedGame, parsePgn } from '../game/
 import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
 import { load, save } from '../lib/storage.ts';
-import { isStandPgn, readStandPgn } from '../stand/game.ts';
-import { StandReview } from '../stand/StandReview.tsx';
 import { supabase } from '../online/supabase.ts';
 import { Notice } from './OnlineGame.tsx';
 
@@ -36,10 +34,8 @@ export function ReviewPage() {
     return () => { live = false; };
   }, [passed, gameId]);
 
-  const stand = useMemo(() => (pgn && isStandPgn(pgn) ? readStandPgn(pgn) : null), [pgn]);
-  const game = useMemo(() => (pgn && !stand ? parsePgn(pgn) : null), [pgn, stand]);
+  const game = useMemo(() => (pgn ? parsePgn(pgn) : null), [pgn]);
   if (pgn === undefined) return <p className="page-note">{t('app.loading')}</p>;
-  if (stand) return <StandReview key={pgn} game={stand} pgn={pgn!} />;
   if (!game) return <Notice text={t('review.empty')} to="/" label={t('nav.play')} />;
   return <Review key={pgn} game={game} pgn={pgn!} />;
 }

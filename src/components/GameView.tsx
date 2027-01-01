@@ -3,13 +3,9 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useEvaluation } from '../engine/useEvaluation.ts';
-import { captured, type Color, type MoveInput, type Outcome } from '../game/chess.ts';
+import { captured, type Color, type Move, type MoveInput, type Outcome } from '../game/chess.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { playSound, soundFor } from '../lib/sounds.ts';
-import type { Ply } from '../stand/game.ts';
-import { StandLayer, useStandFx } from '../stand/StandFx.tsx';
-import { StandLog } from '../stand/StandLog.tsx';
-import { StandPanel, type StandProps, useAbilityChoice } from '../stand/StandPanel.tsx';
 import { Board } from './Board.tsx';
 import { type ClockInfo, EvalBar, MoveList, type PlayerInfo, PlayerBar, StepButtons, useArrowKeys } from './GameParts.tsx';
 import { ExportPgn } from './PgnModal.tsx';
@@ -18,7 +14,7 @@ import { Confirm, Modal } from './ui.tsx';
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export interface GameViewProps {
-  moves: Ply[];
+  moves: Move[];
   players: Record<Color, PlayerInfo>;
   clock: ClockInfo | null;
   orientation: Color;
@@ -40,8 +36,6 @@ export interface GameViewProps {
   abortable?: boolean;
   banner?: ReactNode;
   resultExtra?: ReactNode;
-  /** Present in Stand Battle games only. */
-  stand?: StandProps;
 }
 
 export function GameView(p: GameViewProps) {
@@ -58,15 +52,11 @@ export function GameView(p: GameViewProps) {
   useArrowKeys(index, max, go);
   const fen = index ? moves[index - 1].after : START_FEN;
 
-  const fx = useStandFx(moves, index, !!p.stand?.fast);
-  const busy = !!fx.playing;
-  const abilities = useAbilityChoice(p.stand, busy || !!outcome || index !== max);
-
   const seen = useRef(max);
   useEffect(() => {
     if (max > seen.current) {
       setViewed(null);
-      if (settings.sound && !moves[max - 1].ability) playSound(soundFor(moves[max - 1]));
+      if (settings.sound) playSound(soundFor(moves[max - 1]));
     }
     seen.current = max;
   }, [max]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,15 +65,12 @@ export function GameView(p: GameViewProps) {
   const hadOutcome = useRef(!!outcome);
   useEffect(() => {
     if (outcome && !hadOutcome.current) {
+      if (settings.sound) setTimeout(() => playSound('end'), 250);
       setDialog('result');
     }
     if (!outcome) setDialog((d) => (d === 'result' ? null : d));
     hadOutcome.current = !!outcome;
   }, [outcome]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // An ability that ends the game finishes its effect first.
-  const showResult = dialog === 'result' && !!outcome && !busy;
-  useEffect(() => { if (showResult && settings.sound) playSound('end'); }, [showResult]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showEval = p.allowEval && settings.evalBar;
   const value = useEvaluation(fen, showEval);
@@ -95,20 +82,15 @@ export function GameView(p: GameViewProps) {
   const review = () => navigate('/review', { state: { pgn: p.pgn() } });
 
   return (
-    <main className={`game ${p.stand ? 'stand-mode' : ''} ${p.stand && p.stand.state.sides[p.me ?? p.stand.side].stand === 'tw' ? 'tw' : ''}`}>
+    <main className="game">
       {showEval && <EvalBar value={value} orientation={orientation} />}
       <div className="board-col">
         {bar(orientation === 'w' ? 'b' : 'w')}
-        <Board fen={fx.fen ?? fen} orientation={orientation} lastMove={moves[index - 1]}
-          canMove={(c) => !outcome && !busy && index === max && p.canMove(c)} onMove={p.onMove}
-          pick={abilities.pick} marks={busy ? [] : moves[index - 1]?.copies} still={busy} stopped={!!moves[index - 1]?.stop}>
-          <StandLayer fx={fx.playing} ply={moves[index - 1]} orientation={orientation} />
-        </Board>
+        <Board fen={fen} orientation={orientation} lastMove={moves[index - 1]}
+          canMove={(c) => !outcome && index === max && p.canMove(c)} onMove={p.onMove} />
         {bar(orientation)}
       </div>
       <aside className="sidebar">
-        {p.stand && !outcome && <StandPanel stand={p.stand} control={abilities} busy={busy} />}
-        {p.stand && <StandLog moves={moves} index={index} />}
         <h2 className="side-title">{t('game.moves')}</h2>
         <MoveList moves={moves} index={index} onSelect={go} />
         {outcome && <div className="result-line"><b>{outcome.result === '*' ? '–' : outcome.result}</b> {t(`result.reason.${outcome.reason}`)}</div>}
@@ -139,7 +121,7 @@ export function GameView(p: GameViewProps) {
       )}
       {dialog === 'new' && <Confirm text={t('game.confirmNew')} onNo={() => setDialog(null)} onYes={() => { setDialog(null); p.onNewGame(); }} />}
       {dialog === 'pgn' && <ExportPgn pgn={p.pgn()} onClose={() => setDialog(null)} />}
-      {showResult && (
+      {dialog === 'result' && outcome && (
         <Modal className="result" onClose={() => setDialog(null)} title={resultTitle(outcome, p.me, players, t)}>
           <p className="muted center">{t(`result.reason.${outcome.reason}`)}</p>
           {p.resultExtra}

@@ -11,9 +11,6 @@ import { newConfig } from '../game/localConfig.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { load, save } from '../lib/storage.ts';
 import { findTime, TIME_CONTROLS, type TimeChoice, type TimeKey } from '../lib/timeControls.ts';
-import type { StandId } from '../stand/game.ts';
-import { StandFigure } from '../stand/StandFigure.tsx';
-import { savedStand, saveStand, StandPicker } from '../stand/StandPicker.tsx';
 import { useAuth } from '../online/auth.tsx';
 import { configured, errorKey, supabase } from '../online/supabase.ts';
 import { useMatchmaking } from '../online/useMatchmaking.ts';
@@ -50,27 +47,23 @@ function TimeCards({ value, onChange, allowNone }: { value: TimeChoice; onChange
   );
 }
 
-export function Home({ stand }: { stand?: boolean }) {
+export function Home() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>((useLocation().state as { view?: View } | null)?.view ?? 'main');
-  const [mine, setMine] = useState(savedStand);
-  const pick = (v: StandId | null) => { setMine(v); saveStand(v); };
-  // undefined outside Stand Battle; null is "no stand".
-  const chosen = stand ? mine : undefined;
   return (
-    <main className={`game home ${stand ? 'stand-mode' : ''} ${chosen === 'tw' ? 'tw' : ''}`}>
-      <div className="board-col"><Board fen={START_FEN} orientation="w">{chosen && <div className="home-stand"><StandFigure id={chosen} /></div>}</Board></div>
+    <main className="game home">
+      <div className="board-col"><Board fen={START_FEN} orientation="w" /></div>
       <aside className="sidebar panel">
-        {view === 'main' && (stand ? <StandMain open={setView} value={mine} onPick={pick} /> : <MainPanel open={setView} />)}
-        {view === 'computer' && <Sub title={t('computer.title')} back={() => setView('main')}><ComputerSetup stand={chosen} /></Sub>}
+        {view === 'main' && <MainPanel open={setView} />}
+        {view === 'computer' && <Sub title={t('computer.title')} back={() => setView('main')}><ComputerSetup /></Sub>}
         {view === 'friend' && (
           <Sub title={t('friend.title')} back={() => setView('main')}>
             <Option piece="wP" title={t('friend.same')} hint={t('friend.sameHint')} onClick={() => setView('same')} />
             <Option piece="bN" title={t('friend.online')} hint={t('friend.onlineHint')} onClick={() => setView('online')} />
           </Sub>
         )}
-        {view === 'same' && <Sub title={t('friend.same')} back={() => setView('friend')}><FriendSetup stand={chosen} /></Sub>}
-        {view === 'online' && <Sub title={t('friend.online')} back={() => setView('friend')}><InviteSetup stand={chosen} /></Sub>}
+        {view === 'same' && <Sub title={t('friend.same')} back={() => setView('friend')}><FriendSetup /></Sub>}
+        {view === 'online' && <Sub title={t('friend.online')} back={() => setView('friend')}><InviteSetup /></Sub>}
       </aside>
     </main>
   );
@@ -155,31 +148,11 @@ function MainPanel({ open }: { open: (v: View) => void }) {
       {ready && !session && <p className="muted center small-text">{t('home.loginToPlay')}</p>}
       <Option piece="bQ" title={t('home.computer')} hint={t('home.computerHint')} onClick={() => open('computer')} />
       <Option piece="wP" title={t('home.friend')} hint={t('home.friendHint')} onClick={() => open('friend')} />
-      <button className="option stand-entry" onClick={() => navigate('/stand')}>
-        <span className="option-icon"><StandFigure /></span>
-        <span><b>{t('stand.title')}</b><small>{t('stand.hint')}</small></span>
-      </button>
-      <Option piece="wR" title={t('home.importPgn')} hint={t('home.importHint')} onClick={() => setImporting(true)} />
-      {importing && <ImportPgn onClose={() => setImporting(false)} />}
-    </>
-  );
-}
-
-/** Stand Battle's own start page: pick a stand, then an opponent. */
-function StandMain({ open, value, onPick }: { open: (v: View) => void; value: StandId | null; onPick: (v: StandId | null) => void }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [importing, setImporting] = useState(false);
-  return (
-    <>
-      <div className="panel-head">
-        <button className="icon-btn" onClick={() => navigate('/')} aria-label={t('common.back')} title={t('common.back')}>←</button>
-        <h1>{t('stand.title')}</h1>
-      </div>
-      <StandPicker label={t('stand.pick')} value={value} onChange={onPick} />
-      <p className="muted small-text">{t(`stand.tagline.${value ?? 'none'}`)} {t('stand.unrated')}</p>
-      <Option piece="bQ" title={t('home.computer')} hint={t('stand.computerHint')} onClick={() => open('computer')} />
-      <Option piece="wP" title={t('home.friend')} hint={t('home.friendHint')} onClick={() => open('friend')} />
+      {/* A self-contained page of its own: public/stand/index.html */}
+      <a className="option" href={`${import.meta.env.BASE_URL}stand/index.html`}>
+        <span className="option-icon"><PieceIcon code="wK" /></span>
+        <span><b>{t('home.stand')}</b><small>{t('home.standHint')}</small></span>
+      </a>
       <Option piece="wR" title={t('home.importPgn')} hint={t('home.importHint')} onClick={() => setImporting(true)} />
       {importing && <ImportPgn onClose={() => setImporting(false)} />}
     </>
@@ -206,7 +179,7 @@ function ColorCards({ value, onChange }: { value: Color | 'random'; onChange: (c
   );
 }
 
-function InviteSetup({ stand }: { stand?: StandId | null }) {
+function InviteSetup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -218,7 +191,7 @@ function InviteSetup({ stand }: { stand?: StandId | null }) {
     if (!configured) return toast(t('errors.not_configured'));
     if (!session) return navigate('/auth');
     setBusy(true);
-    const { data, error } = await supabase.rpc('create_invite', { p_time_control: time, p_color: choice, ...(stand !== undefined && { p_stand: stand ?? '-' }) });
+    const { data, error } = await supabase.rpc('create_invite', { p_time_control: time, p_color: choice });
     if (!error) return navigate(`/invite/${data}`);
     setBusy(false);
     toast(t(errorKey(error)));
@@ -233,58 +206,48 @@ function InviteSetup({ stand }: { stand?: StandId | null }) {
   );
 }
 
-function ComputerSetup({ stand }: { stand?: StandId | null }) {
+function ComputerSetup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const saved = load<{ level: LevelId; choice: Color | 'random'; time: TimeChoice; bot?: StandId | null; sandbox?: boolean }>('local', 'computer');
-  const isStand = stand !== undefined;
-  // Stand Battle has four levels of its own.
-  const levels = isStand ? LEVELS.filter((l) => l.id !== 'beginner') : LEVELS;
-  const [level, setLevel] = useState<LevelId>(saved && levels.some((l) => l.id === saved.level) ? saved.level : levels[0].id);
+  const saved = load<{ level: LevelId; choice: Color | 'random'; time: TimeChoice }>('local', 'computer');
+  const [level, setLevel] = useState<LevelId>(saved?.level ?? 'beginner');
   const [choice, setChoice] = useState<Color | 'random'>(saved?.choice ?? 'w');
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
-  const [bot, setBot] = useState<StandId | null>(saved?.bot ?? null);
-  const [sandbox, setSandbox] = useState(saved?.sandbox ?? false);
   const start = () => {
-    save('local', 'computer', { level, choice, time, bot, sandbox });
-    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time, stand: isStand ? { mine: stand, other: bot, sandbox } : undefined }) } });
+    save('local', 'computer', { level, choice, time });
+    navigate('/game', { state: { config: newConfig({ mode: 'computer', level, choice, time }) } });
   };
   return (
     <>
-      {isStand && <StandPicker small label={t('stand.bot')} value={bot} onChange={setBot} />}
       <h3>{t('computer.level')}</h3>
       <div className="levels" role="group" aria-label={t('computer.level')}>
-        {levels.map((l, i) => (
+        {LEVELS.map((l, i) => (
           <button key={l.id} className={`card level ${level === l.id ? 'selected' : ''}`} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>
-            <span>{t(`${isStand ? 'stand' : 'computer'}.levels.${l.id}`)}</span>
-            <span className="pips" aria-hidden="true">{levels.map((x, j) => <i key={x.id} className={j <= i ? 'on' : ''} />)}</span>
+            <span>{t(`computer.levels.${l.id}`)}</span>
+            <span className="pips" aria-hidden="true">{LEVELS.map((x, j) => <i key={x.id} className={j <= i ? 'on' : ''} />)}</span>
           </button>
         ))}
       </div>
       <ColorCards value={choice} onChange={setChoice} />
       <TimeCards value={time} onChange={setTime} allowNone />
-      {isStand && <Toggle label={t('stand.sandbox')} hint={t('stand.sandboxHint')} checked={sandbox} onChange={setSandbox} />}
       <button className="btn primary big" onClick={start}>{t('common.start')}</button>
     </>
   );
 }
 
-function FriendSetup({ stand }: { stand?: StandId | null }) {
+function FriendSetup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { settings, set } = useSettings();
   const saved = load<{ names: Record<Color, string>; time: TimeChoice }>('local', 'friend');
   const [names, setNames] = useState(saved?.names ?? { w: '', b: '' });
   const [time, setTime] = useState<TimeChoice>(saved?.time ?? 'none');
-  const [white, setWhite] = useState<StandId | null>(stand ?? null);
-  const [black, setBlack] = useState<StandId | null>(null);
-  const [sandbox, setSandbox] = useState(false);
   return (
     <form className="stack" onSubmit={(e) => {
       e.preventDefault();
       save('local', 'friend', { names, time });
       const filled = { w: names.w.trim() || t('friend.player1'), b: names.b.trim() || t('friend.player2') };
-      navigate('/game', { state: { config: newConfig({ mode: 'friend', names: filled, time, stand: stand === undefined ? undefined : { mine: white, other: black, sandbox } }) } });
+      navigate('/game', { state: { config: newConfig({ mode: 'friend', names: filled, time }) } });
     }}>
       {(['w', 'b'] as const).map((c) => (
         <label key={c} className="field">
@@ -293,14 +256,7 @@ function FriendSetup({ stand }: { stand?: StandId | null }) {
             placeholder={t(c === 'w' ? 'friend.player1' : 'friend.player2')} onChange={(e) => setNames({ ...names, [c]: e.target.value })} />
         </label>
       ))}
-      {stand !== undefined && (
-        <>
-          <StandPicker small label={t('stand.white')} value={white} onChange={setWhite} />
-          <StandPicker small label={t('stand.black')} value={black} onChange={setBlack} />
-        </>
-      )}
       <TimeCards value={time} onChange={setTime} allowNone />
-      {stand !== undefined && <Toggle label={t('stand.sandbox')} hint={t('stand.sandboxHint')} checked={sandbox} onChange={setSandbox} />}
       <Toggle label={t('settings.autoFlip')} checked={settings.autoFlip} onChange={(autoFlip) => set({ autoFlip })} />
       <button className="btn primary big">{t('common.start')}</button>
     </form>

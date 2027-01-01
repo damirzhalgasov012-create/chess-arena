@@ -5,8 +5,6 @@ import { Avatar } from '../components/ui.tsx';
 import { useAuth } from '../online/auth.tsx';
 import { forgetInvite, inviteLink, type InviteState, joinInvite, rememberInvite } from '../online/invites.ts';
 import { errorKey, supabase } from '../online/supabase.ts';
-import type { StandId } from '../stand/game.ts';
-import { savedStand, saveStand, StandPicker } from '../stand/StandPicker.tsx';
 import { Notice } from './OnlineGame.tsx';
 
 /** The host waits here with the link; the friend lands here from it. */
@@ -25,12 +23,10 @@ export function InvitePage() {
     else rememberInvite(id);
   }, [ready, userId, id]);
 
-  const [stand, setStand] = useState(savedStand);
-  const [agreed, setAgreed] = useState<StandId | '-' | undefined>();
   const live = useRef(false);
   const check = useCallback(async () => {
     try {
-      const state = await joinInvite(id, agreed);
+      const state = await joinInvite(id);
       if (!live.current) return;
       setError(null);
       if (state.status === 'started') navigate(`/online/${state.game_id}`, { replace: true });
@@ -38,7 +34,7 @@ export function InvitePage() {
     } catch (e) {
       if (live.current) setError(errorKey(e));
     }
-  }, [id, navigate, agreed]);
+  }, [id, navigate]);
 
   const gone = invite?.status === 'gone';
   useEffect(() => {
@@ -70,22 +66,17 @@ export function InvitePage() {
   if (!invite) return error ? <Notice text={t(error)} to="/" label={t('nav.play')} /> : <p className="page-note">{t('app.loading')}</p>;
 
   const cancel = () => {
-    void supabase.rpc('cancel_invite', { p_id: id }).then(() => navigate(invite.stand ? '/stand' : '/'));
+    void supabase.rpc('cancel_invite', { p_id: id }).then(() => navigate('/'));
   };
   return (
-    <main className={`page narrow ${invite.stand ? 'stand-mode' : ''}`}>
-      {invite.stand && <p className="stand-tag">{t('stand.title')}</p>}
+    <main className="page narrow">
       {invite.mine ? <HostView id={id} time={invite.time_control!} onCancel={cancel} /> : (
         <div className="stack center invite">
           <Avatar id={invite.avatar!} size={84} />
           <h1>{t('invite.from', { name: invite.host })}</h1>
           <p className="muted">{invite.time_control} · {t('invite.unrated')}</p>
-          {invite.choose ? (
-            <>
-              <StandPicker label={t('stand.pick')} value={stand} onChange={(v) => { setStand(v); saveStand(v); }} />
-              <button className="btn primary big" onClick={() => setAgreed(stand ?? '-')}>{t('common.start')}</button>
-            </>
-          ) : <><p role="status">{t('invite.hostAway', { name: invite.host })}</p><progress aria-hidden="true" /></>}
+          <p role="status">{t('invite.hostAway', { name: invite.host })}</p>
+          <progress aria-hidden="true" />
         </div>
       )}
       {error && <p className="error" role="alert">{t(error)}</p>}

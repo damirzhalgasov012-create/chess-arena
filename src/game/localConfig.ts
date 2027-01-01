@@ -1,10 +1,9 @@
 import type { LevelId } from '../engine/engine.ts';
 import { findTime, type TimeChoice } from '../lib/timeControls.ts';
 import type { Color } from './chess.ts';
-import type { Setup, StandId } from '../../supabase/functions/game/stand.ts';
 import { initialState, type LocalState } from './localGame.ts';
 
-export type LocalConfig = { id: string; time: TimeChoice; /** Stand Battle: `mine` is the user's stand (White's on one device). */ stand?: { mine: StandId | null; other: StandId | null; sandbox?: boolean } } & (
+export type LocalConfig = { id: string; time: TimeChoice } & (
   | { mode: 'computer'; level: LevelId; choice: Color | 'random'; human: Color }
   | { mode: 'friend'; names: Record<Color, string> }
 );
@@ -19,10 +18,5 @@ export function newConfig(c: Without<LocalConfig, 'id' | 'human'>): LocalConfig 
   if (c.mode === 'friend') return { ...c, id };
   const human = c.choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c.choice;
   return { ...c, id, human };
-}
-export function setupOf(c: LocalConfig): Setup | null {
-  if (!c.stand) return null;
-  const { mine, other, sandbox } = c.stand;
-  return c.mode === 'computer' && c.human === 'b' ? { w: other, b: mine, sandbox } : { w: mine, b: other, sandbox };
 }
 export const freshState = (c: LocalConfig) => initialState(findTime(c.time));

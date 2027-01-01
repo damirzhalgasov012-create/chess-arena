@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { parsePgn } from '../game/chess.ts';
-import { isStandPgn, readStandPgn } from '../stand/game.ts';
 import { Modal } from './ui.tsx';
 
 export function ExportPgn({ pgn, onClose }: { pgn: string; onClose: () => void }) {
@@ -35,7 +34,7 @@ export function ImportPgn({ onClose }: { onClose: () => void }) {
     <Modal title={t('pgn.importTitle')} onClose={onClose}>
       <form onSubmit={(e) => {
         e.preventDefault();
-        if (!(isStandPgn(text) ? readStandPgn(text) : parsePgn(text))) return setBad(true);
+        if (!parsePgn(text)) return setBad(true);
         onClose();
         navigate('/review', { state: { pgn: text } });
       }}>

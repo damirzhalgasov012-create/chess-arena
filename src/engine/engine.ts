@@ -47,8 +47,6 @@ export class Engine {
     this.send(`setoption name Skill Level value ${skill}`);
   }
 
-  get broken() { return !!this.error; }
-
   /** `moves` (UCI, from `fen`) lets the engine see repetitions. */
   search(fen: string, moves: string[], options: SearchOptions): Promise<SearchResult | null> {
     if (this.error) return Promise.reject(this.error);
