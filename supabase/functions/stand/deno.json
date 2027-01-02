@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "stand-engine": "https://raw.githubusercontent.com/damirzhalgasov012-create/chess-arena/e6d8f60a77f0663a4c06b40b5409741370cf9036/supabase/functions/stand/engine.js"
+  }
+}

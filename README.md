@@ -15,6 +15,8 @@ npm run build    # type-check + production build in dist/
 - `src/pages`, `src/components` – screens and shared UI (`GameView` serves every game mode)
 - `src/game` – pure local game logic; `src/engine` – Stockfish wrapper, evaluation, grading
 - `public/stand/index.html` – Play with a Stand: the whole game in one self-contained file, with five stands: The World, Star Platinum, D4C, King Crimson and Tusk Act 1–4 (its tests: `tests/stand-game.test.ts`)
+  - Online battles use the same account as ordinary chess, with a separate stand rating, queue, invites (`/stand/?battle=<id>`) and history. Tables and functions: `supabase/migrations/*_stand_online.sql`. `public/stand/supabase.js` is the unmodified browser build of `@supabase/supabase-js`
+  - `supabase/functions/stand` replays and judges every action (`battle.ts`, tests: `tests/stand-online.test.ts`) with `engine.js`, a copy of the page's engine. The deployed function loads that file from the commit named in its `deno.json`: after changing the engine, push the new `engine.js`, put the commit there and deploy the function again
   - The stands' voices are synthetic speech made with Open JTalk and the voice "NIT ATR503 M001" (Nagoya Institute of Technology, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), modified
 - `src/online` – auth, matchmaking, friend invites, requests to the server
 - `supabase/migrations` – tables, row-level security, matchmaking, Elo
